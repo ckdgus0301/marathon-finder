@@ -24,14 +24,14 @@ export function Chip({
 
 const styles = StyleSheet.create({
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: colors.card,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: colors.chip,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: colors.border,
   },
   chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  text: { fontSize: 13, color: colors.textSub },
+  text: { fontSize: 14, color: colors.text },
   textActive: { color: '#fff', fontWeight: '600' },
 });

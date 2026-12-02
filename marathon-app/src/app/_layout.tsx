@@ -13,8 +13,8 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.bg },
         }}
       >
-        <Stack.Screen name="index" options={{ title: '전국 마라톤 대회' }} />
-        <Stack.Screen name="race/[id]" options={{ title: '대회 정보' }} />
+        <Stack.Screen name="index" options={{ title: '🏃 전국 마라톤 대회 찾기' }} />
+        <Stack.Screen name="race/[id]" options={{ title: '대회 정보', headerBackTitle: '목록' }} />
       </Stack>
     </>
   );
