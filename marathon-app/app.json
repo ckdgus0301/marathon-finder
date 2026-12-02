@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "marathon-app",
+    "name": "전국 마라톤",
     "slug": "marathon-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -20,6 +20,14 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite"
+    ],
+    "scheme": "marathonfinder",
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }

@@ -1,0 +1,16 @@
+export const colors = {
+  brand: '#E8590C',
+  brandSoft: '#FFF4E6',
+  bg: '#F8F9FA',
+  card: '#FFFFFF',
+  border: '#E9ECEF',
+  borderStrong: '#DEE2E6',
+  text: '#212529',
+  textSub: '#495057',
+  textMuted: '#868E96',
+  openBg: '#E7F5FF',
+  openText: '#1971C2',
+  urgentBg: '#FFF0F6',
+  urgentText: '#C2255C',
+  closedBg: '#F1F3F5',
+};
