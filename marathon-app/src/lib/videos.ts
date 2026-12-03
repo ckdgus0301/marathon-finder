@@ -49,6 +49,23 @@ async function fetchChannel(channelId: string): Promise<Video[]> {
   }
 }
 
+/** 모든 채널의 최근 영상 (최신순) */
+export async function fetchAllVideos(): Promise<Video[]> {
+  const lists = await Promise.all(YOUTUBERS.map((y) => fetchChannel(y.id)));
+  return lists.flat().sort((a, b) => b.published.localeCompare(a.published));
+}
+
+const listeners = new Set<(s: { at: number; videos: Video[] }) => void>();
+export function saveVideos(videos: Video[]) {
+  const next = { at: Date.now(), videos };
+  try {
+    Storage.setItemSync(KEY, JSON.stringify(next));
+  } catch {
+    // 저장 실패 무시
+  }
+  listeners.forEach((l) => l(next));
+}
+
 function loadSaved(): { at: number; videos: Video[] } | null {
   try {
     const s = Storage.getItemSync(KEY);
@@ -64,23 +81,23 @@ export function useVideos() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const lists = await Promise.all(YOUTUBERS.map((y) => fetchChannel(y.id)));
-    const videos = lists.flat().sort((a, b) => b.published.localeCompare(a.published));
+    const videos = await fetchAllVideos();
     setLoading(false);
-    if (!videos.length) return false; // 인터넷 문제 — 저장본 유지
-    const next = { at: Date.now(), videos };
-    setState(next);
-    try {
-      Storage.setItemSync(KEY, JSON.stringify(next));
-    } catch {
-      // 저장 실패 무시
-    }
-    return true;
+    if (!videos.length) return [] as Video[]; // 인터넷 문제 — 저장본 유지
+    saveVideos(videos);
+    return videos;
   }, []);
 
   useEffect(() => {
-    // 30분 이내에 받은 적 있으면 저장본 사용
-    if (!state || Date.now() - state.at > 30 * 60e3) refresh();
+    listeners.add(setState);
+    return () => {
+      listeners.delete(setState);
+    };
+  }, []);
+
+  useEffect(() => {
+    // 10분 이내에 받은 적 있으면 저장본 사용
+    if (!state || Date.now() - state.at > 10 * 60e3) refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

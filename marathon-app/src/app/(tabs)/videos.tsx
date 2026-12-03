@@ -1,5 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
+import { Alert, Switch } from 'react-native';
+import { alertsOn, checkAndNotify, disableAlerts, enableAlerts } from '@/lib/videoAlerts';
 import {
   FlatList,
   Image,
@@ -23,6 +25,21 @@ export default function VideosScreen() {
   const { videos, loading, refresh, at } = useVideos();
   const [channel, setChannel] = useState('');
   const [noShorts, setNoShorts] = useState(false);
+  const [alert, setAlert] = useState(alertsOn);
+  const toggleAlert = async (on: boolean) => {
+    if (!on) {
+      await disableAlerts();
+      setAlert(false);
+      return;
+    }
+    const ok = await enableAlerts();
+    setAlert(ok);
+    if (!ok) Alert.alert('알림 권한이 필요해요', '휴대폰 설정 > 앱 > 알림에서 허용해 주세요.');
+  };
+  const pull = async () => {
+    const list = await refresh();
+    if (list.length) checkAndNotify(list);
+  };
 
   const latestBy = useMemo(() => {
     const m: Record<string, Video> = {};
@@ -44,6 +61,17 @@ export default function VideosScreen() {
         <Text style={styles.sub}>유튜브 영상이 새롭게 올라오는 마라토너 유튜버</Text>
       </View>
 
+      <View style={[styles.card, styles.alertCard]}>
+        <View style={[styles.alertIcon, alert && { backgroundColor: colors.brandSoft }]}>
+          <Ionicons name={alert ? 'notifications' : 'notifications-off-outline'} size={20} color={alert ? colors.brand : colors.textMuted} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.alertTitle}>새 영상 알림 {alert ? '켜짐' : '꺼짐'}</Text>
+          <Text style={styles.alertSub}>{YOUTUBERS.length}개 채널에 새 영상이 올라오면 알려 드려요</Text>
+        </View>
+        <Switch value={alert} onValueChange={toggleAlert} trackColor={{ true: colors.brand, false: colors.border }} thumbColor="#fff" />
+      </View>
+
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chs}>
         <Pressable style={styles.ch} onPress={() => setChannel('')}>
           <View style={[styles.ring, !channel && styles.ringOn]}>
@@ -63,7 +91,7 @@ export default function VideosScreen() {
               </View>
               {fresh && <View style={styles.dot} />}
               <Text style={[styles.chName, on && styles.chNameOn]} numberOfLines={1}>
-                {y.name.replace(/ ?(HANS|TV|CHOIN|레이스로그)$/i, '').trim() || y.name}
+                {y.name}
               </Text>
             </Pressable>
           );
@@ -152,7 +180,7 @@ export default function VideosScreen() {
           ) : undefined
         }
         refreshControl={
-          <RefreshControl refreshing={loading && !!videos.length} onRefresh={() => void refresh()} tintColor={colors.brand} colors={[colors.brand]} />
+          <RefreshControl refreshing={loading && !!videos.length} onRefresh={() => void pull()} tintColor={colors.brand} colors={[colors.brand]} />
         }
         contentContainerStyle={styles.list}
         initialNumToRender={8}
@@ -188,6 +216,10 @@ const styles = StyleSheet.create({
   chName: { fontSize: 12, color: colors.textSub, marginTop: 6, maxWidth: 64 },
   chNameOn: { color: colors.brand, fontWeight: '700' },
   card: { backgroundColor: colors.card, borderRadius: 18, ...shadow },
+  alertCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginTop: 10, padding: 14 },
+  alertIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
+  alertTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
+  alertSub: { fontSize: 12, color: colors.textSub, marginTop: 2 },
   selCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 16, marginBottom: 4, padding: 14 },
   selAvatar: { width: 44, height: 44, borderRadius: 22 },
   selName: { fontSize: 16, fontWeight: '800', color: colors.text },

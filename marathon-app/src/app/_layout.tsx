@@ -1,7 +1,9 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { AppState, Linking } from 'react-native';
+import { alertsOn, checkAndNotify, enableAlerts } from '@/lib/videoAlerts';
 import { loadSavedRaces, refreshRaces } from '@/lib/sync';
 import { colors } from '@/lib/theme';
 
@@ -13,6 +15,22 @@ export default function RootLayout() {
     refreshRaces();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && refreshRaces());
     return () => sub.remove();
+  }, []);
+
+  // 새 영상 알림: 앱을 켤 때 권한·백그라운드 확인 등록, 켜져 있는 동안 10분마다 확인
+  useEffect(() => {
+    if (alertsOn()) enableAlerts().then(() => checkAndNotify());
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') checkAndNotify();
+    }, 10 * 60e3);
+    const tap = Notifications.addNotificationResponseReceivedListener((r) => {
+      const url = r.notification.request.content.data?.url;
+      if (typeof url === 'string') Linking.openURL(url);
+    });
+    return () => {
+      clearInterval(timer);
+      tap.remove();
+    };
   }, []);
 
   return (

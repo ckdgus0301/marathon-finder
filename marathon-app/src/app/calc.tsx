@@ -1,19 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FinisherCardTool } from '@/components/calc/FinisherCard';
-import {
-  BuildupTool,
-  CalorieTool,
-  EnergyTool,
-  HeartTool,
-  IntervalTool,
-  PaceBandTool,
-  PaceTool,
-  PlanTool,
-  PredictTool,
-  Vo2Tool,
-  WeightTool,
-} from '@/components/calc/tools';
+import { CalorieTool, HeartTool, PaceTool, PredictTool } from '@/components/calc/tools';
 import { colors } from '@/lib/theme';
 
 const TOOLS = [
@@ -21,13 +9,6 @@ const TOOLS = [
   ['kcal', '칼로리', CalorieTool],
   ['predict', '기록 예측', PredictTool],
   ['heart', '심박 존', HeartTool],
-  ['vo2', 'VO2 Max', Vo2Tool],
-  ['weight', '몸무게 변화', WeightTool],
-  ['buildup', '빌드업 훈련', BuildupTool],
-  ['interval', '인터벌 훈련', IntervalTool],
-  ['plan', '훈련 플랜', PlanTool],
-  ['band', '페이스 밴드', PaceBandTool],
-  ['energy', '에너지 전략', EnergyTool],
   ['card', '완주 카드', FinisherCardTool],
 ] as const;
 
@@ -47,16 +28,7 @@ export default function CalcScreen() {
               <Pressable
                 key={k}
                 onPress={() => setKey(k)}
-                style={[
-                  styles.cell,
-                  i % 4 !== 3 && styles.cellR,
-                  i < 8 && styles.cellB,
-                  on && styles.cellOn,
-                  i === 0 && { borderTopLeftRadius: 15 },
-                  i === 3 && { borderTopRightRadius: 15 },
-                  i === 8 && { borderBottomLeftRadius: 15 },
-                  i === 11 && { borderBottomRightRadius: 15 },
-                ]}
+                style={[styles.cell, i < TOOLS.length - 1 && styles.cellR, on && styles.cellOn]}
               >
                 <Text style={[styles.cellText, on && styles.cellTextOn]} numberOfLines={1} adjustsFontSizeToFit>
                   {label}
@@ -76,16 +48,14 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, paddingBottom: 60 },
   grid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#D5E3FB',
     backgroundColor: colors.card,
     overflow: 'hidden',
   },
-  cell: { width: '25%', height: 50, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  cell: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   cellR: { borderRightWidth: 1, borderRightColor: '#D5E3FB' },
-  cellB: { borderBottomWidth: 1, borderBottomColor: '#D5E3FB' },
   cellOn: { backgroundColor: colors.brand },
   cellText: { fontSize: 14, fontWeight: '600', color: colors.brand },
   cellTextOn: { color: '#fff', fontWeight: '800' },
