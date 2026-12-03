@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Linking,
   Pressable,
+  RefreshControl,
   ScrollView,
   SectionList,
   StyleSheet,
@@ -21,11 +22,12 @@ import {
   racesFor,
   RECORD_SITES,
   REGIONS,
-  SOURCES,
+  getSources,
   type Tab,
   todayKST,
-  UPDATED,
+  useRaceData,
 } from '@/data/races';
+import { refreshRaces } from '@/lib/sync';
 import { monthLabel } from '@/lib/date';
 import { useFavorites } from '@/lib/favorites';
 import { loadFilters, saveFilters } from '@/lib/filters';
@@ -99,12 +101,21 @@ export default function RaceListScreen() {
   const [favOnly, setFavOnly] = useState(false);
   const [showFilters, setShowFilters] = useState(true);
   const favorites = useFavorites();
+  const updated = useRaceData();
+  const [refreshing, setRefreshing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState('');
+  const onRefresh = async () => {
+    setRefreshing(true);
+    const r = await refreshRaces();
+    setRefreshing(false);
+    setSyncMsg(r === 'updated' ? '최신 일정으로 바꿨어요' : r === 'same' ? '이미 최신이에요' : '인터넷 연결을 확인해 주세요');
+  };
 
   useEffect(() => {
     saveFilters({ tab, dists, regions, continents });
   }, [tab, dists, regions, continents]);
 
-  const pool = useMemo(() => racesFor(tab), [tab]);
+  const pool = useMemo(() => racesFor(tab), [tab, updated]);
   const months = useMemo(() => {
     const ms = [...new Set(pool.map((r) => r.date.slice(0, 7)))].sort();
     return tab === 'past' ? ms.reverse() : ms;
@@ -169,7 +180,7 @@ export default function RaceListScreen() {
 
   const header = (
     <View style={styles.header}>
-      <Text style={styles.upd}>최종 갱신: {UPDATED}</Text>
+      <Text style={styles.upd}>최종 갱신: {updated}{syncMsg ? ` · ${syncMsg}` : ''} · 아래로 당겨 새로고침</Text>
 
       <View style={styles.tabs}>
         {TABS.map(([t, l]) => (
@@ -266,6 +277,7 @@ export default function RaceListScreen() {
 
   return (
     <SectionList
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} />}
       sections={sections}
       keyExtractor={(r) => r.id}
       renderItem={({ item }) => (
@@ -289,7 +301,7 @@ export default function RaceListScreen() {
         <Text style={styles.footer}>
           일정은 여러 일정 사이트를 모아 같은 대회는 하나로 합친 것입니다. 일정·종목·접수·참가비는 바뀔 수 있으니
           참가 전 반드시 주최 측 공식 홈페이지에서 확인하세요.{'\n'}자료 출처:{' '}
-          {SOURCES.map((s) => s.name).join(' · ')}
+          {getSources().map((s) => s.name).join(' · ')}
         </Text>
       }
       contentContainerStyle={styles.list}

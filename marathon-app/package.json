@@ -23,7 +23,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "data": "node scripts/build-data.mjs"
+    "data": "node -e \"fetch('https://raw.githubusercontent.com/ckdgus0301/marathon-finder-data/main/races.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>require('fs').writeFileSync('src/data/races.json',t))\""
   },
   "private": true
 }

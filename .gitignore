@@ -2,3 +2,4 @@
 .expo/
 .env*.local
 .DS_Store
+marathon-data/

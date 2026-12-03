@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { DistTags } from '@/components/DistTags';
 import { StatusBadge } from '@/components/StatusBadge';
-import { findRace, SOURCE_NAME } from '@/data/races';
+import { findRace, sourceName, useRaceData } from '@/data/races';
 import { ddayLabel, formatDate } from '@/lib/date';
 import { toggleFavorite, useFavorites } from '@/lib/favorites';
 import { colors } from '@/lib/theme';
@@ -40,6 +40,7 @@ const naverMap = (q: string) => `https://map.naver.com/p/search/${encodeURICompo
 
 export default function RaceDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  useRaceData();
   const race = findRace(id);
   const favorites = useFavorites();
 
@@ -148,7 +149,7 @@ export default function RaceDetailScreen() {
       <Button label="공유하기" onPress={() => Share.share({ message: shareText })} />
 
       {!!race.src?.length && (
-        <Text style={styles.src}>출처: {race.src.map((k) => SOURCE_NAME[k] ?? k).join(' · ')}</Text>
+        <Text style={styles.src}>출처: {race.src.map(sourceName).join(' · ')}</Text>
       )}
       <Text style={styles.src}>
         일정·장소·참가비는 바뀔 수 있습니다. 참가 전 반드시 주최 측 공식 안내를 확인하세요.

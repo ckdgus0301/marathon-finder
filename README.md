@@ -20,11 +20,12 @@
   - 검색, 종목·지역·대륙 다중 선택, 기간, 계측사 확인·취소 숨기기 (선택은 기기에 저장)
   - 계측사 기록 조회 링크, 대회별 계측 기록 링크, 접수·요강 검색, 출처 표시
 - [x] 추가 기능: 장소(지도 보기)·접수기간·접수 상태·참가비·주최·공식 홈페이지·대회 안내, 즐겨찾기, 공유, 접수중인 대회만 보기
-- [ ] 데이터 자동 갱신 (현재는 `npm run data`로 수동 갱신 후 앱에 포함)
+- [x] 데이터 자동 갱신: 데이터 저장소 `marathon-finder-data`(공개)에서 GitHub Actions가 매일 06:00 갱신 → 앱이 실행·복귀·당겨서 새로고침 때 내려받음
 - [ ] 접수 마감 알림
 
 ## 데이터 갱신
-1. 웹 버전 아티팩트의 `data.json`·`past.json`·`overseas.json`을 `marathon-app/src/data/raw/`에 받는다.
-2. `cd marathon-app` → `npm run data`
-   - 다가오는 국내 대회를 마라모아(maramoa.run) 상세와 맞춰 장소·접수기간·주최·홈페이지·참가비를 보강하고
-     `src/data/races.json`을 만든다 (1초 간격 요청, `scripts/.cache`에 12시간 캐시).
+- 데이터 만들기는 `marathon-data/` 폴더(별도 공개 저장소 `ckdgus0301/marathon-finder-data`)가 맡는다.
+  - `build.mjs`: `seed/` 기본 목록 + 마라모아 캘린더·상세로 장소·접수기간·주최·홈페이지·참가비 보강, 새 대회 추가 → `races.json`
+  - GitHub Actions가 매일 06:00(한국 시간) 실행해 `races.json`을 커밋
+- 앱은 `raw.githubusercontent.com/.../races.json`을 받아 기기에 저장 (실패 시 저장본 → 앱 포함본 순으로 사용)
+- 앱에 포함할 기본 데이터 갱신: `cd marathon-app` → `npm run data`

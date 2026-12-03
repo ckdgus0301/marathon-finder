@@ -1,5 +1,6 @@
 // 대회 데이터 타입과 불러오기.
-// races.json 은 scripts/build-data.mjs 가 만든다 (npm run data).
+// races.json 은 앱에 포함된 기본 데이터. 실행 중에는 lib/sync.ts 가 최신 데이터를 내려받아 교체한다.
+import { useSyncExternalStore } from 'react';
 import raw from './races.json';
 
 export type Dist = 'full' | 'half' | '10k' | '5k' | 'etc';
@@ -85,14 +86,13 @@ function continentOf(city = '', name = ''): string {
 }
 
 type RawEvent = Omit<Race, 'id' | 'kind' | 'tags'> & { tags?: string[]; size_n?: number };
-interface RawData {
+export interface RawData {
   updated: string;
   sources: Source[];
   domestic: RawEvent[];
   past: RawEvent[];
   overseas: RawEvent[];
 }
-const data = raw as unknown as RawData;
 
 const slug = (s: string) => s.replace(/[^가-힣a-zA-Z0-9]/g, '');
 function toRace(e: RawEvent, kind: Tab): Race {
@@ -112,28 +112,73 @@ function uniqueById(list: Race[]): Race[] {
   return [...seen.values()];
 }
 
-export const UPDATED = data.updated;
-export const SOURCES = data.sources;
-export const SOURCE_NAME: Record<string, string> = Object.fromEntries(
-  data.sources.map((s) => [s.key, s.name]),
-);
-
-const DOMESTIC = uniqueById(data.domestic.map((e) => toRace(e, 'dom')));
-const PAST = uniqueById(data.past.map((e) => toRace(e, 'past')));
-const OVERSEAS = uniqueById(data.overseas.map((e) => toRace(e, 'ovs')));
-
 export function todayKST(): string {
   return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 }
 
+// ---- 현재 데이터 (앱에 포함된 데이터로 시작해, 내려받은 최신 데이터로 교체) ----
+interface Dataset {
+  updated: string;
+  sources: Source[];
+  sourceName: Record<string, string>;
+  domestic: Race[];
+  past: Race[];
+  overseas: Race[];
+  all: Map<string, Race>;
+}
+let current: Dataset;
+const listeners = new Set<() => void>();
+
+function build(data: RawData): Dataset {
+  const ds: Dataset = {
+    updated: data.updated,
+    sources: data.sources,
+    sourceName: Object.fromEntries(data.sources.map((s) => [s.key, s.name])),
+    domestic: uniqueById(data.domestic.map((e) => toRace(e, 'dom'))),
+    past: uniqueById(data.past.map((e) => toRace(e, 'past'))),
+    overseas: uniqueById(data.overseas.map((e) => toRace(e, 'ovs'))),
+    all: new Map(),
+  };
+  const prev = current;
+  current = ds;
+  for (const t of ['dom', 'ovs', 'past'] as Tab[]) for (const r of racesFor(t)) ds.all.set(r.id, r);
+  for (const r of [...ds.domestic, ...ds.overseas]) if (!ds.all.has(r.id)) ds.all.set(r.id, r);
+  current = prev;
+  return ds;
+}
+
+export const BUNDLED = raw as unknown as RawData;
+current = build(BUNDLED);
+
+/** 새 데이터로 교체하고 화면에 알린다 */
+export function setRaceData(data: RawData) {
+  current = build(data);
+  listeners.forEach((l) => l());
+}
+
+/** 데이터가 바뀌면 다시 그리도록 구독 (반환값: 최종 갱신 시각) */
+export function useRaceData(): string {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => current.updated,
+  );
+}
+
+export const getUpdated = () => current.updated;
+export const getSources = () => current.sources;
+export const sourceName = (key: string) => current.sourceName[key] ?? key;
+
 /** 탭별 대회 목록 (국내·해외: 오늘 이후 / 지난 대회: 올해 끝난 국내 대회, 최근순) */
 export function racesFor(tab: Tab): Race[] {
   const today = todayKST();
-  if (tab === 'dom') return DOMESTIC.filter((r) => r.date >= today);
-  if (tab === 'ovs') return OVERSEAS.filter((r) => r.date >= today);
+  if (tab === 'dom') return current.domestic.filter((r) => r.date >= today);
+  if (tab === 'ovs') return current.overseas.filter((r) => r.date >= today);
   const year = today.slice(0, 4);
   const byKey = new Map<string, Race>();
-  for (const r of [...PAST, ...DOMESTIC.map((d) => ({ ...d, kind: 'past' as const }))]) {
+  for (const r of [...current.past, ...current.domestic.map((d) => ({ ...d, kind: 'past' as const }))]) {
     if (r.date >= today || !r.date.startsWith(year)) continue;
     const k = `${r.date}|${slug(r.name)}`;
     if (!byKey.has(k)) byKey.set(k, { ...r, id: `past-${r.date}-${slug(r.name)}` });
@@ -141,12 +186,8 @@ export function racesFor(tab: Tab): Race[] {
   return [...byKey.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-const ALL = new Map<string, Race>();
-for (const t of ['dom', 'ovs', 'past'] as Tab[]) for (const r of racesFor(t)) ALL.set(r.id, r);
-for (const r of [...DOMESTIC, ...OVERSEAS]) if (!ALL.has(r.id)) ALL.set(r.id, r);
-
 export function findRace(id: string): Race | undefined {
-  return ALL.get(id);
+  return current.all.get(id);
 }
 
 export const RECORD_SITES = [
