@@ -34,10 +34,11 @@ import { loadFilters, saveFilters } from '@/lib/filters';
 import { registrationStatus } from '@/lib/date';
 import { colors } from '@/lib/theme';
 
-const TABS: [Tab, string][] = [
-  ['dom', '🇰🇷 국내 일정'],
-  ['ovs', '✈️ 해외 (1만명+)'],
-  ['past', `🗂 지난 대회 (${todayKST().slice(0, 4)})`],
+// [탭, 제목, 작은 설명] — 좁은 화면에서도 잘리지 않게 두 줄로 표시
+const TABS: [Tab, string, string][] = [
+  ['dom', '🇰🇷 국내', '예정 대회'],
+  ['ovs', '✈️ 해외', '1만명 이상'],
+  ['past', '🗂 지난 대회', `${todayKST().slice(0, 4)}년`],
 ];
 
 function toggle<T>(list: T[], v: T): T[] {
@@ -183,10 +184,13 @@ export default function RaceListScreen() {
       <Text style={styles.upd}>최종 갱신: {updated}{syncMsg ? ` · ${syncMsg}` : ''} · 아래로 당겨 새로고침</Text>
 
       <View style={styles.tabs}>
-        {TABS.map(([t, l]) => (
+        {TABS.map(([t, l, sub]) => (
           <Pressable key={t} style={[styles.tab, tab === t && styles.tabOn]} onPress={() => changeTab(t)}>
             <Text style={[styles.tabText, tab === t && styles.tabTextOn]} numberOfLines={1}>
               {l}
+            </Text>
+            <Text style={[styles.tabSub, tab === t && styles.tabTextOn]} numberOfLines={1}>
+              {sub}
             </Text>
           </Pressable>
         ))}
@@ -320,6 +324,7 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: colors.card, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 3, elevation: 1 },
   tabText: { fontSize: 13, fontWeight: '600', color: colors.textSub },
   tabTextOn: { color: colors.brand },
+  tabSub: { fontSize: 11, color: colors.textMuted, marginTop: 1 },
   search: {
     paddingHorizontal: 12,
     paddingVertical: 11,
