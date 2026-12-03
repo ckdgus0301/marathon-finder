@@ -1,51 +1,128 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { DistTags } from '@/components/DistTags';
-import { StatusBadge } from '@/components/StatusBadge';
-import type { Race } from '@/data/races';
-import { ddayLabel, formatDate } from '@/lib/date';
+import { DIST_LABEL, type Race } from '@/data/races';
+import { ddayLabel, registrationStatus, shortDate, STATUS_SHORT, WEEKDAYS } from '@/lib/date';
 import { toggleFavorite } from '@/lib/favorites';
-import { colors } from '@/lib/theme';
+import { colors, distColor, shadow } from '@/lib/theme';
 
-export function RaceCard({ race, favorite }: { race: Race; favorite: boolean }) {
+const STATUS_COLOR = {
+  before: colors.beforeText,
+  open: colors.openText,
+  urgent: colors.urgentText,
+  closed: colors.textMuted,
+} as const;
+
+/** 거리 칩: 5K · 10K · 하프 · 풀 (+ 기타 종목 문자열) */
+export function distChips(race: Race): string[] {
+  const chips = race.tags.filter((t) => t !== 'etc').map((t) => DIST_LABEL[t].replace('km', 'K'));
+  if (race.tags.includes('etc') || !chips.length) {
+    const extra = race.dist
+      .split(/[·,]/)
+      .map((s) => s.trim())
+      .filter((s) => s && !/^(풀|하프|10km|5km|10K|5K)$/i.test(s));
+    chips.push(...extra.slice(0, 2));
+  }
+  return [...new Set(chips)].slice(0, 4);
+}
+
+/** 왼쪽 날짜 타일 (월 / 일 / 요일) */
+function DateTile({ race }: { race: Race }) {
+  const d = new Date(`${race.date}T00:00:00`);
+  const main = race.tags.find((t) => t !== 'etc');
+  const tint = main ? distColor[main] : colors.textMuted;
   const dd = ddayLabel(race.date);
+  return (
+    <View style={[styles.tile, { backgroundColor: `${tint}14` }]}>
+      <Text style={[styles.tileMonth, { color: tint }]}>{d.getMonth() + 1}월</Text>
+      <Text style={[styles.tileDay, { color: tint }]}>{d.getDate()}</Text>
+      <Text style={[styles.tileWd, { color: tint }]}>{WEEKDAYS[d.getDay()]}요일</Text>
+      {dd !== '종료' && <Text style={[styles.tileDd, { backgroundColor: tint }]}>{dd}</Text>}
+    </View>
+  );
+}
+
+export function RaceCard({
+  race,
+  favorite,
+  flat,
+}: {
+  race: Race;
+  favorite: boolean;
+  /** 묶음 카드 안에 들어갈 때 (그림자·둥근 모서리 없음) */
+  flat?: boolean;
+}) {
   const ovs = race.kind === 'ovs';
   const place = ovs
-    ? `${race.continent} · ${race.city} · ${race.dist}`
-    : `${race.region}${race.location ? ` · ${race.location}` : ''} · ${race.dist}`;
+    ? `${race.city ?? ''}${race.continent ? ` · ${race.continent}` : ''}`
+    : race.location
+      ? `${race.location} · ${race.region}`
+      : `${race.region} (장소 미확인)`;
+  const status = race.kind === 'dom' && race.registration ? registrationStatus(race.registration) : null;
 
   return (
     <Link href={{ pathname: '/race/[id]', params: { id: race.id } }} asChild>
-      <Pressable style={styles.card}>
-        <View style={styles.top}>
-          <Text style={styles.date}>{formatDate(race.date, ovs)}</Text>
-          <View style={styles.topRight}>
-            <Text style={[styles.dd, dd === '종료' && styles.ddPast]}>{dd}</Text>
-            <Pressable
-              onPress={() => toggleFavorite(race.id)}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
-            >
-              <Text style={[styles.star, favorite && styles.starOn]}>{favorite ? '★' : '☆'}</Text>
-            </Pressable>
+      <Pressable style={[styles.card, !flat && styles.cardFloat]}>
+        <View style={styles.body}>
+          <View style={styles.info}>
+            <Text style={[styles.name, race.cancelled && styles.cancelled]} numberOfLines={2}>
+              {race.name}
+            </Text>
+            <View style={styles.metaRow}>
+              <Ionicons name="location-outline" size={15} color={colors.textMuted} />
+              <Text style={styles.meta} numberOfLines={1}>
+                {place}
+              </Text>
+            </View>
+            <View style={styles.metaRow}>
+              <Ionicons name="calendar-outline" size={15} color={colors.textMuted} />
+              <Text style={styles.meta}>{shortDate(race.date)}</Text>
+              {ovs && race.size && <Text style={styles.metaLight}> · {race.size}</Text>}
+            </View>
+            <View style={styles.chips}>
+              {race.major && <Text style={[styles.chip, styles.chipMajor]}>세계 메이저</Text>}
+              {distChips(race).map((c) => (
+                <Text key={c} style={styles.chip}>
+                  {c}
+                </Text>
+              ))}
+              {!!race.timing?.length && <Text style={[styles.chip, styles.chipTiming]}>계측</Text>}
+            </View>
           </View>
+          <DateTile race={race} />
         </View>
 
-        <Text style={[styles.name, race.cancelled && styles.cancelled]}>{race.name}</Text>
-        {race.cancelled && <Text style={styles.cx}>⚠ 취소 표시된 출처 있음 · 공식 공지 확인</Text>}
-        <Text style={styles.meta} numberOfLines={2}>
-          📍 {place}
-        </Text>
-        {ovs && race.size && <Text style={styles.size}>👥 {race.size}</Text>}
-        {race.note && <Text style={styles.note}>⚠ {race.note}</Text>}
-
-        <View style={styles.bottom}>
-          <DistTags tags={race.tags} major={race.major} />
-          {race.kind === 'dom' && race.registration && (
-            <StatusBadge registration={race.registration} />
+        <View style={styles.foot}>
+          {race.cancelled ? (
+            <Text style={[styles.status, { color: colors.cancelText }]}>대회취소</Text>
+          ) : status ? (
+            <Text style={[styles.status, { color: STATUS_COLOR[status.kind] }]}>{STATUS_SHORT[status.kind]}</Text>
+          ) : (
+            <Text style={[styles.status, { color: colors.textMuted }]}>
+              {race.kind === 'past' ? '대회종료' : ovs ? '해외대회' : '접수정보'}
+            </Text>
           )}
-          {!!race.timing?.length && <Text style={styles.timing}>✓ 계측</Text>}
+          <Text style={styles.period} numberOfLines={1}>
+            {race.registration
+              ? `${shortDate(race.registration.start, false)} ~ ${shortDate(race.registration.end, false)}`
+              : race.kind === 'past'
+                ? '기록은 계측사에서 확인'
+                : ovs
+                  ? (race.note ?? '공식 홈페이지에서 확인')
+                  : '공식 홈페이지에서 확인'}
+          </Text>
+          <Pressable
+            onPress={() => toggleFavorite(race.id)}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={favorite ? '관심 대회 해제' : '관심 대회 추가'}
+          >
+            <Ionicons
+              name={favorite ? 'heart' : 'heart-outline'}
+              size={24}
+              color={favorite ? colors.heart : colors.textMuted}
+            />
+          </Pressable>
         </View>
       </Pressable>
     </Link>
@@ -53,46 +130,59 @@ export function RaceCard({ race, favorite }: { race: Race; favorite: boolean }) 
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    padding: 13,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  date: { fontWeight: '700', fontSize: 14, color: colors.text },
-  dd: {
+  card: { backgroundColor: colors.card, paddingHorizontal: 18, paddingTop: 18 },
+  cardFloat: { borderRadius: 18, ...shadow },
+  body: { flexDirection: 'row', gap: 14 },
+  info: { flex: 1, gap: 6 },
+  name: { fontSize: 17, fontWeight: '700', color: colors.text, lineHeight: 23 },
+  cancelled: { textDecorationLine: 'line-through', color: colors.textMuted },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  meta: { flexShrink: 1, fontSize: 14, color: colors.textSub },
+  metaLight: { fontSize: 13, color: colors.textMuted },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 2 },
+  chip: {
     fontSize: 12,
-    fontWeight: '700',
-    color: colors.brand,
-    backgroundColor: colors.brandSoft,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    fontWeight: '600',
+    color: colors.textSub,
+    backgroundColor: colors.chip,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 6,
     overflow: 'hidden',
   },
-  ddPast: { color: colors.textSub, backgroundColor: colors.chip },
-  star: { fontSize: 22, color: colors.textMuted },
-  starOn: { color: colors.brand },
-  name: { fontSize: 16, fontWeight: '600', marginTop: 4, color: colors.text },
-  cancelled: { textDecorationLine: 'line-through', opacity: 0.7 },
-  cx: {
-    alignSelf: 'flex-start',
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.cancelText,
-    backgroundColor: colors.cancelBg,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    overflow: 'hidden',
-    marginTop: 4,
+  chipMajor: { color: colors.major, backgroundColor: colors.beforeBg },
+  chipTiming: { color: colors.brand, backgroundColor: colors.brandSoft },
+  tile: {
+    width: 84,
+    height: 96,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  meta: { fontSize: 13, color: colors.textSub, marginTop: 4 },
-  size: { fontSize: 13, fontWeight: '600', marginTop: 4, color: colors.text },
-  note: { fontSize: 12, color: colors.warn, marginTop: 4 },
-  bottom: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 8 },
-  timing: { fontSize: 12, fontWeight: '600', color: colors.major },
+  tileMonth: { fontSize: 12, fontWeight: '700' },
+  tileDay: { fontSize: 30, fontWeight: '800', lineHeight: 34 },
+  tileWd: { fontSize: 11, fontWeight: '600' },
+  tileDd: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#fff',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+  foot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
+    paddingVertical: 13,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+  },
+  status: { fontSize: 14, fontWeight: '700' },
+  period: { flex: 1, fontSize: 14, color: colors.textSub },
 });

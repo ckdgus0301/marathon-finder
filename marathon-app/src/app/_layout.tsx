@@ -20,13 +20,15 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
-          headerTintColor: colors.brand,
-          headerTitleStyle: { color: colors.text },
+          headerTintColor: colors.text,
+          headerTitleStyle: { color: colors.text, fontWeight: '700' },
+          headerShadowVisible: false,
+          headerTitleAlign: 'center',
           contentStyle: { backgroundColor: colors.bg },
         }}
       >
-        <Stack.Screen name="index" options={{ title: '🏃 전국 마라톤 대회 찾기' }} />
-        <Stack.Screen name="race/[id]" options={{ title: '대회 정보', headerBackTitle: '목록' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '홈' }} />
+        <Stack.Screen name="race/[id]" options={{ title: '대회 정보', headerBackTitle: '뒤로' }} />
       </Stack>
     </>
   );

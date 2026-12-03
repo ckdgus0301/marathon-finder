@@ -6,7 +6,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { findRace, sourceName, useRaceData } from '@/data/races';
 import { ddayLabel, formatDate } from '@/lib/date';
 import { toggleFavorite, useFavorites } from '@/lib/favorites';
-import { colors } from '@/lib/theme';
+import { colors, shadow } from '@/lib/theme';
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -136,7 +136,7 @@ export default function RaceDetailScreen() {
 
       <Button
         filled={!favorite}
-        label={favorite ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기 추가'}
+        label={favorite ? '♥ 관심 대회 해제' : '♡ 관심 대회 추가'}
         onPress={() => toggleFavorite(race.id)}
       />
       {race.homepage && (
@@ -159,15 +159,14 @@ export default function RaceDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 14, gap: 10, paddingBottom: 40 },
+  container: { padding: 16, gap: 12, paddingBottom: 40 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: {
     backgroundColor: colors.card,
-    borderRadius: 12,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: 18,
+    padding: 18,
     gap: 8,
+    ...shadow,
   },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
   badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
@@ -182,7 +181,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   ddPast: { color: colors.textSub, backgroundColor: colors.chip },
-  title: { fontSize: 20, fontWeight: '700', color: colors.text },
+  title: { fontSize: 22, fontWeight: '800', color: colors.text },
   cancelled: { textDecorationLine: 'line-through', opacity: 0.7 },
   cx: { fontSize: 13, fontWeight: '600', color: colors.cancelText },
   rows: { marginTop: 4 },
@@ -197,7 +196,7 @@ const styles = StyleSheet.create({
   rowText: { fontSize: 14, color: colors.text, lineHeight: 20 },
   link: { fontSize: 14, color: colors.brand, fontWeight: '600', paddingVertical: 2 },
   notes: { fontSize: 14, color: colors.textSub, lineHeight: 21 },
-  button: { borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
+  button: { borderRadius: 14, paddingVertical: 16, alignItems: 'center' },
   buttonFill: { backgroundColor: colors.brand },
   buttonOutline: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.brand },
   buttonText: { fontSize: 15, fontWeight: '700', color: '#fff' },

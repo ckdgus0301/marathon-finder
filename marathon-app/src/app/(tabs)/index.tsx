@@ -1,0 +1,313 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Link, router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import {
+  Linking,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { distChips, RaceCard } from '@/components/RaceCard';
+import { type Race, racesFor, RECORD_SITES, REGIONS, todayKST, useRaceData } from '@/data/races';
+import { daysUntil, registrationStatus, shortDate } from '@/lib/date';
+import { useFavorites } from '@/lib/favorites';
+import { refreshRaces } from '@/lib/sync';
+import { colors, shadow } from '@/lib/theme';
+
+const goRaces = (params: Record<string, string>) =>
+  router.navigate({ pathname: '/races', params: { ...params, t: String(Date.now()) } });
+
+function SectionHead({ title, sub, onMore }: { title: string; sub?: string; onMore?: () => void }) {
+  return (
+    <Pressable style={styles.secHead} onPress={onMore} disabled={!onMore}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.secTitle}>{title}</Text>
+        {sub && <Text style={styles.secSub}>{sub}</Text>}
+      </View>
+      {onMore && <Ionicons name="chevron-forward" size={24} color={colors.textSub} />}
+    </Pressable>
+  );
+}
+
+/** 관심 대회 D-day 카드 */
+function NextFavorite({ race }: { race?: Race }) {
+  if (!race) {
+    return (
+      <View style={[styles.card, styles.favEmpty]}>
+        <Ionicons name="heart-circle" size={44} color={colors.brand} />
+        <Text style={styles.favEmptyTitle}>관심 대회를 저장해 보세요</Text>
+        <Text style={styles.favEmptySub}>대회 카드의 ♡를 누르면 여기에 D-day가 보여요</Text>
+        <Pressable style={styles.mainBtn} onPress={() => goRaces({ tab: 'dom' })}>
+          <Text style={styles.mainBtnText}>대회 둘러보기</Text>
+          <Ionicons name="chevron-forward" size={18} color="#fff" />
+        </Pressable>
+      </View>
+    );
+  }
+  const n = daysUntil(race.date);
+  return (
+    <Link href={{ pathname: '/race/[id]', params: { id: race.id } }} asChild>
+      <Pressable style={[styles.card, styles.fav]}>
+        <View style={{ flex: 1, gap: 5 }}>
+          <Text style={styles.favLabel}>{shortDate(race.date)}</Text>
+          <Text style={styles.favName} numberOfLines={2}>
+            {race.name}
+          </Text>
+          <Text style={styles.favMeta} numberOfLines={1}>
+            {race.location ?? race.city ?? race.region} · {distChips(race).join(' · ')}
+          </Text>
+        </View>
+        <Text style={styles.favDd}>{n === 0 ? '오늘' : `D-${n}`}</Text>
+      </Pressable>
+    </Link>
+  );
+}
+
+export default function HomeScreen() {
+  const updated = useRaceData();
+  const favorites = useFavorites();
+  const { width } = useWindowDimensions();
+  const [refreshing, setRefreshing] = useState(false);
+  const today = todayKST();
+
+  const dom = useMemo(() => racesFor('dom').filter((r) => !r.cancelled), [updated]);
+  const allUpcoming = useMemo(() => [...dom, ...racesFor('ovs')], [dom]);
+
+  const nextFav = useMemo(
+    () => allUpcoming.filter((r) => favorites.has(r.id)).sort((a, b) => a.date.localeCompare(b.date))[0],
+    [allUpcoming, favorites],
+  );
+
+  // 신청 가능한 대회: 접수중(마감 빠른 순) → 접수예정(시작 빠른 순)
+  const openRaces = useMemo(() => {
+    const rank = (r: Race) => {
+      const s = registrationStatus(r.registration!);
+      return s.kind === 'urgent' || s.kind === 'open' ? `0${r.registration!.end}` : `1${r.registration!.start}`;
+    };
+    return dom
+      .filter((r) => r.registration && registrationStatus(r.registration).kind !== 'closed')
+      .sort((a, b) => rank(a).localeCompare(rank(b)))
+      .slice(0, 12);
+  }, [dom]);
+  const pages = useMemo(() => {
+    const p: Race[][] = [];
+    for (let i = 0; i < openRaces.length; i += 3) p.push(openRaces.slice(i, i + 3));
+    return p;
+  }, [openRaces]);
+
+  // 이번 주말(다가오는 토·일)
+  const weekend = useMemo(() => {
+    const d = new Date(`${today}T00:00:00`);
+    const toSat = (6 - d.getDay() + 7) % 7;
+    const sat = new Date(d.getTime() + toSat * 86400e3);
+    const days = [sat, new Date(sat.getTime() + 86400e3)].map(
+      (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`,
+    );
+    if (d.getDay() === 0) days.unshift(today);
+    return dom.filter((r) => days.includes(r.date));
+  }, [dom, today]);
+
+  const regionCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    dom.forEach((r) => r.region && (c[r.region] = (c[r.region] ?? 0) + 1));
+    return c;
+  }, [dom]);
+
+  const pageW = width - 32 - 24;
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <View style={styles.top}>
+        <Text style={styles.logo}>
+          <Text style={{ color: colors.brand }}>RUN</Text> 전국 마라톤
+        </Text>
+        <Pressable onPress={() => goRaces({})} hitSlop={10}>
+          <Ionicons name="search" size={25} color={colors.text} />
+        </Pressable>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await refreshRaces();
+              setRefreshing(false);
+            }}
+            tintColor={colors.brand}
+            colors={[colors.brand]}
+          />
+        }
+      >
+        <View style={styles.notice}>
+          <View style={styles.noticeIcon}>
+            <Ionicons name="notifications" size={16} color={colors.urgentText} />
+          </View>
+          <Text style={styles.noticeTag}>공지</Text>
+          <Text style={styles.noticeText} numberOfLines={1}>
+            대회 일정은 매일 아침 자동 갱신 · 최종 {updated.slice(5)}
+          </Text>
+        </View>
+
+        <SectionHead title="내 관심 대회" sub="다음 대회까지 남은 날짜는?" onMore={() => router.navigate('/my')} />
+        <View style={styles.pad}>
+          <NextFavorite race={nextFav} />
+        </View>
+
+        <SectionHead
+          title="신청 가능한 대회"
+          sub="접수 중이거나 곧 열리는 대회예요"
+          onMore={() => goRaces({ tab: 'dom', status: 'open' })}
+        />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={pageW + 12}
+          decelerationRate="fast"
+          contentContainerStyle={styles.pages}
+        >
+          {pages.map((p, i) => (
+            <View key={i} style={[styles.page, { width: pageW }]}>
+              {p.map((r) => (
+                <RaceCard key={r.id} race={r} favorite={favorites.has(r.id)} flat />
+              ))}
+            </View>
+          ))}
+          {!pages.length && (
+            <View style={[styles.page, styles.pageEmpty, { width: pageW }]}>
+              <Text style={styles.muted}>지금 접수 중인 대회 정보가 없어요</Text>
+            </View>
+          )}
+        </ScrollView>
+
+        <SectionHead
+          title="이번 주말 대회"
+          sub={weekend.length ? `${weekend.length}개 대회가 열려요` : '이번 주말에는 대회가 없어요'}
+        />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mini}>
+          {weekend.map((r) => (
+            <Link key={r.id} href={{ pathname: '/race/[id]', params: { id: r.id } }} asChild>
+              <Pressable style={[styles.card, styles.miniCard]}>
+                <Text style={styles.miniDate}>{shortDate(r.date)}</Text>
+                <Text style={styles.miniName} numberOfLines={2}>
+                  {r.name}
+                </Text>
+                <Text style={styles.miniMeta} numberOfLines={1}>
+                  {r.region} · {distChips(r).join(' ')}
+                </Text>
+              </Pressable>
+            </Link>
+          ))}
+        </ScrollView>
+
+        <SectionHead title="지역별 대회" sub="우리 동네 대회를 찾아보세요" />
+        <View style={[styles.pad, styles.regions]}>
+          {REGIONS.map((r) => (
+            <Pressable key={r} style={styles.region} onPress={() => goRaces({ tab: 'dom', region: r })}>
+              <Text style={styles.regionName}>{r}</Text>
+              <Text style={styles.regionCount}>{regionCounts[r] ?? 0}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <SectionHead title="내 기록 조회" sub="대회가 끝나면 계측사 사이트에서 확인하세요" />
+        <View style={[styles.pad, styles.records]}>
+          {RECORD_SITES.map((s) => (
+            <Pressable key={s.name} style={[styles.card, styles.record]} onPress={() => Linking.openURL(s.url)}>
+              <Ionicons name="stopwatch-outline" size={24} color={colors.brand} />
+              <Text style={styles.recordText}>{s.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: colors.card,
+  },
+  logo: { fontSize: 21, fontWeight: '900', color: colors.text, letterSpacing: -0.5 },
+  content: { paddingBottom: 40 },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#EEF0F3',
+  },
+  noticeIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: colors.urgentBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noticeTag: { fontSize: 14, fontWeight: '700', color: colors.urgentText },
+  noticeText: { flex: 1, fontSize: 14, color: colors.text },
+  secHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 30, paddingBottom: 14 },
+  secTitle: { fontSize: 21, fontWeight: '800', color: colors.text },
+  secSub: { fontSize: 14, color: colors.textMuted, marginTop: 3 },
+  pad: { paddingHorizontal: 16 },
+  card: { backgroundColor: colors.card, borderRadius: 18, ...shadow },
+  fav: { flexDirection: 'row', alignItems: 'center', padding: 20, gap: 12 },
+  favLabel: { fontSize: 13, color: colors.textMuted },
+  favName: { fontSize: 18, fontWeight: '800', color: colors.text },
+  favMeta: { fontSize: 13, color: colors.textSub },
+  favDd: { fontSize: 34, fontWeight: '900', color: colors.brand },
+  favEmpty: { alignItems: 'center', padding: 24, gap: 6, backgroundColor: '#F3F8FF' },
+  favEmptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text, marginTop: 4 },
+  favEmptySub: { fontSize: 14, color: colors.textSub },
+  mainBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 12,
+    backgroundColor: colors.brand,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  mainBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  pages: { paddingHorizontal: 16, gap: 12, paddingBottom: 6 },
+  page: { backgroundColor: colors.card, borderRadius: 18, overflow: 'hidden', ...shadow },
+  pageEmpty: { padding: 30, alignItems: 'center' },
+  muted: { fontSize: 14, color: colors.textMuted },
+  mini: { paddingHorizontal: 16, gap: 10, paddingBottom: 6 },
+  miniCard: { width: 190, padding: 16, gap: 6 },
+  miniDate: { fontSize: 13, fontWeight: '700', color: colors.brand },
+  miniName: { fontSize: 15, fontWeight: '700', color: colors.text, minHeight: 40 },
+  miniMeta: { fontSize: 13, color: colors.textSub },
+  regions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  region: {
+    width: '23%',
+    flexGrow: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  regionName: { fontSize: 15, fontWeight: '700', color: colors.text },
+  regionCount: { fontSize: 12, color: colors.brand, fontWeight: '700', marginTop: 2 },
+  records: { flexDirection: 'row', gap: 10 },
+  record: { flex: 1, alignItems: 'center', paddingVertical: 18, gap: 6 },
+  recordText: { fontSize: 14, fontWeight: '700', color: colors.text },
+});

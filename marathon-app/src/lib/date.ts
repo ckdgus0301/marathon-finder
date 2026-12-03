@@ -55,3 +55,18 @@ export function statusLabel(s: RegistrationStatus): string {
       return '접수 마감';
   }
 }
+
+/** 2026-12-05 → 26.12.05 (토) */
+export function shortDate(date: string, withWeekday = true): string {
+  const d = new Date(`${date}T00:00:00`);
+  const s = `${date.slice(2, 4)}.${date.slice(5, 7)}.${date.slice(8, 10)}`;
+  return withWeekday ? `${s} (${WEEKDAYS[d.getDay()]})` : s;
+}
+
+/** 카드 아래쪽 접수 상태 짧은 이름 */
+export const STATUS_SHORT: Record<RegistrationStatus['kind'], string> = {
+  before: '접수예정',
+  open: '접수중',
+  urgent: '마감임박',
+  closed: '접수마감',
+};
