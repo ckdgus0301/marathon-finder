@@ -17,7 +17,11 @@ import { distChips, RaceCard } from '@/components/RaceCard';
 import { type Race, racesFor, RECORD_SITES, REGIONS, todayKST, useRaceData } from '@/data/races';
 import { daysUntil, registrationStatus, shortDate } from '@/lib/date';
 import { useFavorites } from '@/lib/favorites';
+import { useHomeFeed } from '@/lib/homeFeed';
 import { refreshRaces } from '@/lib/sync';
+import { timeAgo, useVideos } from '@/lib/videos';
+import { YOUTUBERS } from '@/data/youtubers';
+import { Image } from 'react-native';
 import { colors, shadow } from '@/lib/theme';
 
 const goRaces = (params: Record<string, string>) =>
@@ -83,6 +87,9 @@ export default function HomeScreen() {
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
   const [q, setQ] = useState('');
+  const feed = useHomeFeed();
+  const { videos } = useVideos();
+  const latest = videos.filter((v) => !v.short).slice(0, 6);
   const today = todayKST();
 
   const dom = useMemo(() => racesFor('dom').filter((r) => !r.cancelled), [updated]);
@@ -196,6 +203,63 @@ export default function HomeScreen() {
           ))}
         </View>
 
+        {feed?.headline && (
+          <>
+            <SectionHead title="이번 주 러닝 이야기" sub={`${feed.updated.slice(5).replace('-', '.')} 업데이트`} />
+            <View style={styles.pad}>
+              <View style={[styles.card, styles.headline]}>
+                <Text style={styles.headlineTitle}>{feed.headline.title}</Text>
+                <Text style={styles.headlineBody}>{feed.headline.body}</Text>
+              </View>
+            </View>
+          </>
+        )}
+        {!!feed?.trends.length && (
+          <View style={[styles.pad, { gap: 10, marginTop: 10 }]}>
+            {feed.trends.slice(0, 5).map((t) => (
+              <Pressable
+                key={t.title}
+                style={({ pressed }) => [styles.card, styles.trend, pressed && { opacity: 0.85 }]}
+                onPress={() => t.url && Linking.openURL(t.url)}
+              >
+                <View style={styles.trendTop}>
+                  <Text style={styles.trendTag}>{t.tag}</Text>
+                  {t.source && <Text style={styles.trendSrc}>{t.source}</Text>}
+                </View>
+                <Text style={styles.trendTitle}>{t.title}</Text>
+                <Text style={styles.trendSum} numberOfLines={3}>
+                  {t.summary}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {!!latest.length && (
+          <>
+            <SectionHead title="새로 올라온 러닝 영상" sub="알림 받는 유튜버의 최신 영상" onMore={() => router.navigate('/videos')} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mini}>
+              {latest.map((v) => (
+                <Pressable
+                  key={v.id}
+                  style={({ pressed }) => [styles.card, styles.vCard, pressed && { opacity: 0.85 }]}
+                  onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${v.id}`)}
+                >
+                  <Image source={{ uri: v.thumb }} style={styles.vThumb} />
+                  <View style={{ padding: 12, gap: 4 }}>
+                    <Text style={styles.vTitle} numberOfLines={2}>
+                      {v.title}
+                    </Text>
+                    <Text style={styles.vMeta} numberOfLines={1}>
+                      {YOUTUBERS.find((y) => y.id === v.channelId)?.name} · {timeAgo(v.published)}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </>
+        )}
+
         <SectionHead title="내 관심 대회" sub="다음 대회까지 남은 날짜는?" onMore={() => router.push('/favorites')} />
         <View style={styles.pad}>
           <NextFavorite race={nextFav} />
@@ -298,6 +362,19 @@ const styles = StyleSheet.create({
   featureIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   featureTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
   featureDesc: { fontSize: 13, color: colors.textSub, lineHeight: 19 },
+  headline: { padding: 20, backgroundColor: '#1D2430' },
+  headlineTitle: { fontSize: 19, fontWeight: '800', color: '#fff' },
+  headlineBody: { fontSize: 14, color: '#C9D1DD', lineHeight: 21, marginTop: 8 },
+  trend: { padding: 16, gap: 6 },
+  trendTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  trendTag: { fontSize: 12, fontWeight: '800', color: colors.brand, backgroundColor: colors.brandSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 7, overflow: 'hidden' },
+  trendSrc: { fontSize: 12, color: colors.textMuted },
+  trendTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
+  trendSum: { fontSize: 14, color: colors.textSub, lineHeight: 20 },
+  vCard: { width: 240, overflow: 'hidden' },
+  vThumb: { width: 240, height: 135, backgroundColor: colors.chip },
+  vTitle: { fontSize: 14, fontWeight: '700', color: colors.text, lineHeight: 20, minHeight: 40 },
+  vMeta: { fontSize: 12, color: colors.textMuted },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
