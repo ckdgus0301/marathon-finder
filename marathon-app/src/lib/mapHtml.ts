@@ -30,6 +30,7 @@ export const MAP_HTML = `<!doctype html>
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
 <style>
   html, body, #map { margin: 0; height: 100%; background: #EEF1F4; }
+  .leaflet-tile-pane { filter: saturate(0.55) brightness(1.04) contrast(0.95); }
   .leaflet-control-attribution { font-size: 9px; background: rgba(255,255,255,.7) !important; }
   .cl { display: flex; align-items: center; justify-content: center; border-radius: 50%;
         background: #2F7BF5; color: #fff; font: 800 15px -apple-system, Roboto, sans-serif;
@@ -48,9 +49,10 @@ export const MAP_HTML = `<!doctype html>
 <script>
   const KOREA = [[33.0, 125.0], [38.7, 130.0]];
   const map = L.map('map', { zoomControl: false, attributionControl: true }).fitBounds(KOREA);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    maxZoom: 18, subdomains: 'abcd',
-    attribution: '© OpenStreetMap © CARTO'
+  // OpenStreetMap 기본 지도 (키 불필요). 색을 살짝 빼서 점이 잘 보이게 한다.
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '© OpenStreetMap'
   }).addTo(map);
 
   const send = (m) => window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(m));

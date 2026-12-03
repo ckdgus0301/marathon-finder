@@ -105,7 +105,7 @@ export default function MapScreen() {
     <View style={styles.screen}>
       <WebView
         ref={web}
-        source={{ html: MAP_HTML }}
+        source={{ html: MAP_HTML, baseUrl: 'https://marathonfinder.app/' }}
         originWhitelist={['*']}
         style={styles.map}
         onMessage={(e: { nativeEvent: { data: string } }) => {
