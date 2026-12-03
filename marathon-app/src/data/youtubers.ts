@@ -1,4 +1,4 @@
-// 새 영상 알림을 받는 러닝 유튜버 (사용자가 고른 4개 채널)
+// 새 영상 알림을 받는 러닝 유튜버 (사용자가 고른 채널)
 // 새 영상은 유튜브 공개 피드(RSS)로 받아온다 — API 키 불필요.
 export interface Youtuber {
   id: string; // 채널 ID
@@ -38,5 +38,12 @@ export const YOUTUBERS: Youtuber[] = [
     handle: '@rundaddy',
     tag: '서브3 아빠 러너의 훈련과 대회',
     avatar: av('xRR7sio2l7zVqqWyj5TeJH3TI66to-LKIjaI3ADMxesMzsp3kmFWifLoo1KHLxH0IM01VZW6hA'),
+  },
+  {
+    id: 'UCOcUbvoHnmJh-u0GudSmjKA',
+    name: '러닝크루학박사',
+    handle: '@러닝크루학박사',
+    tag: '선수 출신의 훈련 정보',
+    avatar: av('b9aNZSD098dn7pXgTUjtyGSFJpPpRwZx9N4zpPoEcrReaF33kHvCV2opb9WFcY1KO2B3DMr4pw'),
   },
 ];
