@@ -7,7 +7,7 @@ type IconName = keyof typeof Ionicons.glyphMap;
 const icon =
   (on: IconName, off: IconName) =>
   ({ focused, color }: { focused: boolean; color: ColorValue }) => (
-    <Ionicons name={focused ? on : off} size={26} color={color as string} />
+    <Ionicons name={focused ? on : off} size={25} color={color as string} />
   );
 
 export default function TabLayout() {
@@ -23,8 +23,11 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: '홈', tabBarIcon: icon('home', 'home-outline') }} />
-      <Tabs.Screen name="races" options={{ title: '대회일정', tabBarIcon: icon('calendar', 'calendar-outline') }} />
-      <Tabs.Screen name="my" options={{ title: '마이', tabBarIcon: icon('person', 'person-outline') }} />
+      <Tabs.Screen name="map" options={{ title: '지도', tabBarIcon: icon('map', 'map-outline') }} />
+      <Tabs.Screen
+        name="videos"
+        options={{ title: '새 영상', tabBarIcon: icon('play-circle', 'play-circle-outline') }}
+      />
     </Tabs>
   );
 }

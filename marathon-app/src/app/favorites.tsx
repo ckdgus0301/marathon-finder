@@ -13,7 +13,7 @@ import { colors, shadow } from '@/lib/theme';
 
 type Seg = 'up' | 'past' | 'info';
 
-export default function MyScreen() {
+export default function FavoritesScreen() {
   const updated = useRaceData();
   const favorites = useFavorites();
   const [seg, setSeg] = useState<Seg>('up');
@@ -40,10 +40,7 @@ export default function MyScreen() {
   const list = seg === 'up' ? upcoming : past;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.top}>
-        <Text style={styles.topTitle}>마이</Text>
-      </View>
+    <SafeAreaView style={styles.screen} edges={[]}>
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={[styles.card, styles.profile]}>
@@ -100,7 +97,7 @@ export default function MyScreen() {
                 {seg === 'up' ? '저장한 관심 대회가 없어요.\n대회 카드의 ♡를 눌러 보세요.' : '지난 관심 대회가 없어요.'}
               </Text>
               {seg === 'up' && (
-                <Pressable style={styles.mainBtn} onPress={() => router.navigate('/races')}>
+                <Pressable style={styles.mainBtn} onPress={() => router.push('/races')}>
                   <Text style={styles.mainBtnText}>대회일정 보러 가기</Text>
                 </Pressable>
               )}

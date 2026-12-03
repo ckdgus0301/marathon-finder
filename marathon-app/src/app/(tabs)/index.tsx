@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -20,7 +21,15 @@ import { refreshRaces } from '@/lib/sync';
 import { colors, shadow } from '@/lib/theme';
 
 const goRaces = (params: Record<string, string>) =>
-  router.navigate({ pathname: '/races', params: { ...params, t: String(Date.now()) } });
+  router.push({ pathname: '/races', params: { ...params, t: String(Date.now()) } });
+
+type IconName = keyof typeof Ionicons.glyphMap;
+const FEATURES: { title: string; desc: string; icon: IconName; color: string; bg: string; go: () => void }[] = [
+  { title: '대회 찾기', desc: '날짜·지역·코스별로\n전국 대회 찾기', icon: 'search', color: '#2F7BF5', bg: '#EAF2FF', go: () => goRaces({}) },
+  { title: '러닝화 보기', desc: '카본화부터 데일리화까지\n용도별 정리', icon: 'footsteps', color: '#D9822B', bg: '#FFF4E6', go: () => router.push('/shoes') },
+  { title: '기록 계산', desc: '페이스·기록 예측·\n심박 존 계산', icon: 'stopwatch', color: '#7048E8', bg: '#F1EDFF', go: () => router.push('/calc') },
+  { title: '즐겨찾기', desc: '관심 대회 D-day와\n접수 상태 확인', icon: 'heart', color: '#E8455A', bg: '#FFEEF0', go: () => router.push('/favorites') },
+];
 
 function SectionHead({ title, sub, onMore }: { title: string; sub?: string; onMore?: () => void }) {
   return (
@@ -73,6 +82,7 @@ export default function HomeScreen() {
   const favorites = useFavorites();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
+  const [q, setQ] = useState('');
   const today = todayKST();
 
   const dom = useMemo(() => racesFor('dom').filter((r) => !r.cancelled), [updated]);
@@ -126,8 +136,8 @@ export default function HomeScreen() {
         <Text style={styles.logo}>
           <Text style={{ color: colors.brand }}>RUN</Text> 전국 마라톤
         </Text>
-        <Pressable onPress={() => goRaces({})} hitSlop={10}>
-          <Ionicons name="search" size={25} color={colors.text} />
+        <Pressable onPress={() => router.push('/favorites')} hitSlop={10}>
+          <Ionicons name="heart-outline" size={25} color={colors.text} />
         </Pressable>
       </View>
 
@@ -146,24 +156,54 @@ export default function HomeScreen() {
           />
         }
       >
-        <View style={styles.notice}>
-          <View style={styles.noticeIcon}>
-            <Ionicons name="notifications" size={16} color={colors.urgentText} />
+        <View style={styles.hero}>
+          <View style={styles.heroBadge}>
+            <Ionicons name="flag" size={13} color={colors.brand} />
+            <Text style={styles.heroBadgeText}>전국 마라톤 정보를 한 곳에서</Text>
           </View>
-          <Text style={styles.noticeTag}>공지</Text>
-          <Text style={styles.noticeText} numberOfLines={1}>
-            대회 일정은 매일 아침 자동 갱신 · 최종 {updated.slice(5)}
+          <Text style={styles.heroTitle}>
+            다음 대회를{'\n'}
+            <Text style={{ color: colors.brand }}>가장 빠르게</Text> 찾아보세요
           </Text>
+          <Text style={styles.heroSub}>대회 일정부터 러닝화, 기록 계산까지 러닝에 필요한 정보를 모았어요.</Text>
+          <View style={styles.searchBox}>
+            <Ionicons name="search" size={20} color={colors.textMuted} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="대회명·지역을 검색해 보세요"
+              placeholderTextColor={colors.textMuted}
+              value={q}
+              onChangeText={setQ}
+              returnKeyType="search"
+              onSubmitEditing={() => goRaces({ q })}
+            />
+            <Pressable style={styles.searchBtn} onPress={() => goRaces({ q })}>
+              <Text style={styles.searchBtnText}>검색</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.updated}>대회 일정 매일 아침 자동 갱신 · 최종 {updated.slice(5)}</Text>
         </View>
 
-        <SectionHead title="내 관심 대회" sub="다음 대회까지 남은 날짜는?" onMore={() => router.navigate('/my')} />
+        <View style={styles.features}>
+          {FEATURES.map((x) => (
+            <Pressable key={x.title} style={({ pressed }) => [styles.feature, pressed && { opacity: 0.8 }]} onPress={x.go}>
+              <View style={[styles.featureIcon, { backgroundColor: x.bg }]}>
+                <Ionicons name={x.icon} size={22} color={x.color} />
+              </View>
+              <Text style={styles.featureTitle}>{x.title}</Text>
+              <Text style={styles.featureDesc}>{x.desc}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <SectionHead title="내 관심 대회" sub="다음 대회까지 남은 날짜는?" onMore={() => router.push('/favorites')} />
         <View style={styles.pad}>
           <NextFavorite race={nextFav} />
         </View>
 
         <SectionHead
-          title="신청 가능한 대회"
-          sub="접수 중이거나 곧 열리는 대회예요"
+          title="다가오는 마라톤 일정"
+          sub="지금 신청할 수 있는 국내 대회"
           onMore={() => goRaces({ tab: 'dom', status: 'open' })}
         />
         <ScrollView
@@ -243,6 +283,21 @@ const styles = StyleSheet.create({
   },
   logo: { fontSize: 21, fontWeight: '900', color: colors.text, letterSpacing: -0.5 },
   content: { paddingBottom: 40 },
+  hero: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 8, backgroundColor: colors.card, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  heroBadge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 14, backgroundColor: colors.brandSoft },
+  heroBadgeText: { fontSize: 12, fontWeight: '700', color: colors.brand },
+  heroTitle: { fontSize: 30, fontWeight: '900', color: colors.text, lineHeight: 39, letterSpacing: -1, marginTop: 14 },
+  heroSub: { fontSize: 15, color: colors.textSub, lineHeight: 22, marginTop: 10 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 20, height: 56, paddingLeft: 16, paddingRight: 6, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, ...shadow },
+  searchInput: { flex: 1, fontSize: 16, color: colors.text },
+  searchBtn: { height: 44, paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+  searchBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  updated: { fontSize: 12, color: colors.textMuted, marginTop: 14, marginBottom: 14 },
+  features: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 16, paddingTop: 18 },
+  feature: { width: '48%', flexGrow: 1, backgroundColor: colors.card, borderRadius: 18, padding: 16, gap: 4, ...shadow },
+  featureIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  featureTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
+  featureDesc: { fontSize: 13, color: colors.textSub, lineHeight: 19 },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
@@ -55,8 +55,8 @@ const SORTS: [Sort, string][] = [
 
 const statusOf = (r: Race): StatusKind | null => (r.registration ? registrationStatus(r.registration).kind : null);
 
-export default function RacesScreen() {
-  const params = useLocalSearchParams<{ region?: string; status?: string; tab?: string; t?: string }>();
+export default function RaceFinderScreen() {
+  const params = useLocalSearchParams<{ region?: string; status?: string; tab?: string; t?: string; q?: string }>();
   const [initial] = useState(loadFilters);
   const [tab, setTab] = useState<Tab>(initial.tab);
   const [dists, setDists] = useState<Dist[]>(initial.dists);
@@ -84,9 +84,13 @@ export default function RacesScreen() {
     if (params.tab === 'dom' || params.tab === 'ovs' || params.tab === 'past') setTab(params.tab);
     if (params.region) setRegions([params.region]);
     if (params.status === 'open') setStatuses(['open', 'urgent']);
+    if (params.q) {
+      setQuery(params.q);
+      setSearchOpen(true);
+    }
     setMonth('');
     setCalDay('');
-  }, [params.t, params.tab, params.region, params.status]);
+  }, [params.t, params.tab, params.region, params.status, params.q]);
 
   useEffect(() => {
     saveFilters({ tab, dists, regions, continents });
@@ -254,13 +258,18 @@ export default function RacesScreen() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       {/* 제목 줄 */}
       <View style={styles.top}>
-        <Pressable onPress={() => setSearchOpen((v) => !v)} hitSlop={10}>
-          <Ionicons name={searchOpen ? 'close' : 'search'} size={25} color={colors.text} />
+        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.topSide}>
+          <Ionicons name="chevron-back" size={26} color={colors.text} />
         </Pressable>
-        <Text style={styles.topTitle}>대회일정</Text>
-        <Pressable onPress={() => setFavOnly((v) => !v)} hitSlop={10}>
-          <Ionicons name={favOnly ? 'heart' : 'heart-outline'} size={25} color={favOnly ? colors.heart : colors.text} />
-        </Pressable>
+        <Text style={styles.topTitle}>대회 찾기</Text>
+        <View style={[styles.topSide, styles.topRight]}>
+          <Pressable onPress={() => setSearchOpen((v) => !v)} hitSlop={8}>
+            <Ionicons name={searchOpen ? 'close' : 'search'} size={24} color={colors.text} />
+          </Pressable>
+          <Pressable onPress={() => setFavOnly((v) => !v)} hitSlop={8}>
+            <Ionicons name={favOnly ? 'heart' : 'heart-outline'} size={24} color={favOnly ? colors.heart : colors.text} />
+          </Pressable>
+        </View>
       </View>
       {searchOpen && (
         <View style={styles.searchBox}>
@@ -413,11 +422,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: colors.card,
   },
-  topTitle: { fontSize: 20, fontWeight: '800', color: colors.text },
+  topTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  topSide: { width: 70 },
+  topRight: { flexDirection: 'row', justifyContent: 'flex-end', gap: 16 },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
