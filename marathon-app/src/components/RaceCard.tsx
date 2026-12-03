@@ -62,7 +62,7 @@ export function RaceCard({
 
   return (
     <Link href={{ pathname: '/race/[id]', params: { id: race.id } }} asChild>
-      <Pressable style={[styles.card, !flat && styles.cardFloat]}>
+      <Pressable style={StyleSheet.flatten([styles.card, !flat && styles.cardFloat])}>
         <View style={styles.body}>
           <View style={styles.info}>
             <Text style={[styles.name, race.cancelled && styles.cancelled]} numberOfLines={2}>

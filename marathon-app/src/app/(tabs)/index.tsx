@@ -61,7 +61,7 @@ function NextFavorite({ race }: { race?: Race }) {
   const n = daysUntil(race.date);
   return (
     <Link href={{ pathname: '/race/[id]', params: { id: race.id } }} asChild>
-      <Pressable style={[styles.card, styles.fav]}>
+      <Pressable style={StyleSheet.flatten([styles.card, styles.fav])}>
         <View style={{ flex: 1, gap: 5 }}>
           <Text style={styles.favLabel}>{shortDate(race.date)}</Text>
           <Text style={styles.favName} numberOfLines={2}>
@@ -234,7 +234,7 @@ export default function HomeScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mini}>
           {weekend.map((r) => (
             <Link key={r.id} href={{ pathname: '/race/[id]', params: { id: r.id } }} asChild>
-              <Pressable style={[styles.card, styles.miniCard]}>
+              <Pressable style={StyleSheet.flatten([styles.card, styles.miniCard])}>
                 <Text style={styles.miniDate}>{shortDate(r.date)}</Text>
                 <Text style={styles.miniName} numberOfLines={2}>
                   {r.name}
