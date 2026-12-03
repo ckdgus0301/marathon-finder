@@ -14,14 +14,18 @@ const KNOWN = 'videos:known:v1';
 const ON = 'videoAlerts:on';
 const CHANNEL_NAME = Object.fromEntries(YOUTUBERS.map((y) => [y.id, y.name]));
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+try {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+} catch {
+  // 알림 모듈을 못 쓰는 환경 — 앱은 계속 실행
+}
 
 export const alertsOn = () => {
   try {
@@ -66,17 +70,29 @@ export async function checkAndNotify(videos?: Video[]): Promise<number> {
   return fresh.length;
 }
 
-TaskManager.defineTask(TASK, async () => {
-  try {
-    await checkAndNotify();
-    return BackgroundTask.BackgroundTaskResult.Success;
-  } catch {
-    return BackgroundTask.BackgroundTaskResult.Failed;
-  }
-});
+try {
+  TaskManager.defineTask(TASK, async () => {
+    try {
+      await checkAndNotify();
+      return BackgroundTask.BackgroundTaskResult.Success;
+    } catch {
+      return BackgroundTask.BackgroundTaskResult.Failed;
+    }
+  });
+} catch {
+  // 백그라운드 작업을 못 쓰는 환경 — 앱이 켜져 있을 때만 확인
+}
 
 /** 알림 켜기: 권한 요청 + 백그라운드 확인 등록. 성공 여부 반환 */
 export async function enableAlerts(): Promise<boolean> {
+  try {
+    return await enableAlertsInner();
+  } catch {
+    return false;
+  }
+}
+
+async function enableAlertsInner(): Promise<boolean> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('videos', {
       name: '새 영상 알림',
