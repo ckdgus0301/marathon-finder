@@ -27,7 +27,6 @@
       "expo-router",
       "expo-sqlite",
       "expo-sharing",
-      "expo-background-task",
       "expo-font"
     ],
     "scheme": "marathonfinder",

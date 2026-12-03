@@ -1,15 +1,12 @@
-// 새 영상 알림: 4개 채널의 피드를 주기적으로 확인해 처음 보는 영상이면 휴대폰 알림을 띄운다.
+// 새 영상 알림: 지정 채널의 피드를 주기적으로 확인해 처음 보는 영상이면 휴대폰 알림을 띄운다.
 // - 앱이 켜져 있을 때: 10분마다 확인
-// - 앱이 꺼져 있을 때: 백그라운드 작업(안드로이드는 최소 15분 간격, 실제 실행 시점은 OS가 정함)
-import * as BackgroundTask from 'expo-background-task';
+// (백그라운드 확인은 설치 앱이 꺼지는 문제로 일단 뺐음 — 앱을 열 때와 켜져 있는 동안 확인)
 import * as Notifications from 'expo-notifications';
 import Storage from 'expo-sqlite/kv-store';
-import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 import { YOUTUBERS } from '@/data/youtubers';
 import { fetchAllVideos, saveVideos, type Video } from '@/lib/videos';
 
-const TASK = 'youtube-new-videos';
 const KNOWN = 'videos:known:v1';
 const ON = 'videoAlerts:on';
 const CHANNEL_NAME = Object.fromEntries(YOUTUBERS.map((y) => [y.id, y.name]));
@@ -70,20 +67,7 @@ export async function checkAndNotify(videos?: Video[]): Promise<number> {
   return fresh.length;
 }
 
-try {
-  TaskManager.defineTask(TASK, async () => {
-    try {
-      await checkAndNotify();
-      return BackgroundTask.BackgroundTaskResult.Success;
-    } catch {
-      return BackgroundTask.BackgroundTaskResult.Failed;
-    }
-  });
-} catch {
-  // 백그라운드 작업을 못 쓰는 환경 — 앱이 켜져 있을 때만 확인
-}
-
-/** 알림 켜기: 권한 요청 + 백그라운드 확인 등록. 성공 여부 반환 */
+/** 알림 켜기: 권한 요청. 성공 여부 반환 */
 export async function enableAlerts(): Promise<boolean> {
   try {
     return await enableAlertsInner();
@@ -107,24 +91,12 @@ async function enableAlertsInner(): Promise<boolean> {
   } catch {
     // 무시
   }
-  try {
-    if (!(await TaskManager.isTaskRegisteredAsync(TASK))) {
-      await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 });
-    }
-  } catch {
-    // Expo Go 등 백그라운드 작업을 못 쓰는 환경: 앱이 켜져 있을 때만 확인
-  }
   return true;
 }
 
 export async function disableAlerts() {
   try {
     Storage.setItemSync(ON, '0');
-  } catch {
-    // 무시
-  }
-  try {
-    if (await TaskManager.isTaskRegisteredAsync(TASK)) await BackgroundTask.unregisterTaskAsync(TASK);
   } catch {
     // 무시
   }
