@@ -13,7 +13,7 @@ export function daysUntil(date: string): number {
 
 export function ddayLabel(date: string): string {
   const n = daysUntil(date);
-  return n === 0 ? 'D-DAY' : n > 0 ? `D-${n}` : '종료';
+  return n === 0 ? '오늘' : n > 0 ? `D-${n}` : '종료';
 }
 
 /** 2027-03-21 → 3월 21일 (일) / withYear 면 2027년 3월 21일 (일) */
