@@ -1,8 +1,11 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
 import { Alert, AppState, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { useRaceData } from '@/data/races';
+import { useFavorites } from '@/lib/favorites';
+import { alertSettings, syncRaceAlerts } from '@/lib/raceAlerts';
 import { alertsOn, checkAndNotify, enableAlerts } from '@/lib/videoAlerts';
 import { loadSavedRaces, refreshRaces } from '@/lib/sync';
 import { colors } from '@/lib/theme';
@@ -65,8 +68,9 @@ export default function RootLayout() {
     let tap: { remove: () => void } | null = null;
     try {
       tap = Notifications.addNotificationResponseReceivedListener((r) => {
-        const url = r.notification.request.content.data?.url;
-        if (typeof url === 'string') Linking.openURL(url);
+        const data = r.notification.request.content.data;
+        if (typeof data?.raceId === 'string') router.push({ pathname: '/race/[id]', params: { id: data.raceId } });
+        else if (typeof data?.url === 'string') Linking.openURL(data.url);
       });
     } catch {
       tap = null;
@@ -76,6 +80,17 @@ export default function RootLayout() {
       tap?.remove();
     };
   }, []);
+
+  // 관심 대회 알림: 관심 대회·대회 데이터·알림 설정이 바뀌면 예약을 다시 맞춘다 (잠깐 기다렸다 한 번에)
+  const favorites = useFavorites();
+  const updated = useRaceData();
+  const settings = alertSettings.use();
+  useEffect(() => {
+    const t = setTimeout(() => {
+      syncRaceAlerts(favorites).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [favorites, updated, settings]);
 
   return (
     <>
@@ -90,8 +105,9 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '홈' }} />
-        <Stack.Screen name='races' options={{ headerShown: false }} />
-        <Stack.Screen name='favorites' options={{ title: '즐겨찾기', headerBackTitle: '뒤로' }} />
+        <Stack.Screen name='plan-setup' options={{ title: '훈련 계획 만들기', headerBackTitle: '뒤로' }} />
+        <Stack.Screen name='record-edit' options={{ title: '기록', headerBackTitle: '뒤로' }} />
+        <Stack.Screen name='settings' options={{ title: '알림·설정', headerBackTitle: '뒤로' }} />
         <Stack.Screen name='shoes' options={{ title: '러닝화 보기', headerBackTitle: '뒤로' }} />
         <Stack.Screen name='calc' options={{ title: '러닝 계산기', headerBackTitle: '뒤로' }} />
         <Stack.Screen name='race/[id]' options={{ title: '대회 정보', headerBackTitle: '뒤로' }} />

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
@@ -258,9 +258,7 @@ export default function RaceFinderScreen() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       {/* 제목 줄 */}
       <View style={styles.top}>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.topSide}>
-          <Ionicons name="chevron-back" size={26} color={colors.text} />
-        </Pressable>
+        <View style={styles.topSide} />
         <Text style={styles.topTitle}>대회 찾기</Text>
         <View style={[styles.topSide, styles.topRight]}>
           <Pressable onPress={() => setSearchOpen((v) => !v)} hitSlop={8}>

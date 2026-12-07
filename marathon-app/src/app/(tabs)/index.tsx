@@ -18,6 +18,8 @@ import { type Race, racesFor, RECORD_SITES, REGIONS, todayKST, useRaceData } fro
 import { daysUntil, registrationStatus, shortDate } from '@/lib/date';
 import { useFavorites } from '@/lib/favorites';
 import { useHomeFeed } from '@/lib/homeFeed';
+import { buildWeeks, doneStore, planStore, SESSION_COLOR, SESSION_LABEL, toggleDone } from '@/lib/plan';
+import { useRaceWeather } from '@/lib/weather';
 import { refreshRaces } from '@/lib/sync';
 import { timeAgo, useVideos } from '@/lib/videos';
 import { YOUTUBERS } from '@/data/youtubers';
@@ -25,14 +27,16 @@ import { Image } from 'react-native';
 import { colors, shadow } from '@/lib/theme';
 
 const goRaces = (params: Record<string, string>) =>
-  router.push({ pathname: '/races', params: { ...params, t: String(Date.now()) } });
+  router.navigate({ pathname: '/races', params: { ...params, t: String(Date.now()) } });
+const goMy = (seg: 'fav' | 'plan' | 'rec') =>
+  router.navigate({ pathname: '/my', params: { seg, t: String(Date.now()) } });
 
 type IconName = keyof typeof Ionicons.glyphMap;
 const FEATURES: { title: string; desc: string; icon: IconName; color: string; bg: string; go: () => void }[] = [
   { title: '대회 찾기', desc: '날짜·지역·코스별로\n전국 대회 찾기', icon: 'search', color: '#2F7BF5', bg: '#EAF2FF', go: () => goRaces({}) },
   { title: '러닝화 보기', desc: '카본화부터 데일리화까지\n용도별 정리', icon: 'footsteps', color: '#D9822B', bg: '#FFF4E6', go: () => router.push('/shoes') },
   { title: '기록 계산', desc: '페이스·기록 예측·\n심박 존 계산', icon: 'stopwatch', color: '#7048E8', bg: '#F1EDFF', go: () => router.push('/calc') },
-  { title: '즐겨찾기', desc: '관심 대회 D-day와\n접수 상태 확인', icon: 'heart', color: '#E8455A', bg: '#FFEEF0', go: () => router.push('/favorites') },
+  { title: '훈련 계획', desc: '대회일까지\n주별 훈련표 만들기', icon: 'barbell', color: '#12B886', bg: '#E6FCF5', go: () => goMy('plan') },
 ];
 
 function SectionHead({ title, sub, onMore }: { title: string; sub?: string; onMore?: () => void }) {
@@ -48,6 +52,70 @@ function SectionHead({ title, sub, onMore }: { title: string; sub?: string; onMo
 }
 
 /** 관심 대회 D-day 카드 */
+/** 오늘(또는 다음) 훈련 카드 */
+function TodayTraining() {
+  const plan = planStore.use();
+  const done = doneStore.use();
+  const next = useMemo(() => {
+    if (!plan) return undefined;
+    const today = todayKST();
+    return buildWeeks(plan)
+      .flatMap((w) => w.sessions)
+      .find((x) => x.date >= today);
+  }, [plan]);
+  if (!plan) {
+    return (
+      <Pressable style={[styles.card, styles.train]} onPress={() => goMy('plan')}>
+        <View style={[styles.trainIcon, { backgroundColor: '#E6FCF5' }]}>
+          <Ionicons name="barbell" size={22} color="#12B886" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.trainTitle}>대회까지 훈련 계획 세우기</Text>
+          <Text style={styles.trainSub}>목표 대회를 고르면 주별 훈련표를 만들어 드려요</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+      </Pressable>
+    );
+  }
+  if (!next) return null;
+  const isToday = next.date === todayKST();
+  const isDone = done.includes(next.id);
+  return (
+    <Pressable style={[styles.card, styles.train]} onPress={() => goMy('plan')}>
+      <View style={[styles.trainIcon, { backgroundColor: `${SESSION_COLOR[next.type]}1A` }]}>
+        <Ionicons name={next.type === 'race' ? 'flag' : 'walk'} size={22} color={SESSION_COLOR[next.type]} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.trainLabel}>{isToday ? '오늘의 훈련' : `다음 훈련 · ${shortDate(next.date)}`}</Text>
+        <Text style={[styles.trainTitle, isDone && { textDecorationLine: 'line-through', color: colors.textMuted }]}>
+          {SESSION_LABEL[next.type]} {next.km}km
+        </Text>
+        <Text style={styles.trainSub} numberOfLines={2}>
+          {next.desc}
+        </Text>
+      </View>
+      {isToday && next.type !== 'race' && (
+        <Pressable onPress={() => toggleDone(next.id)} hitSlop={10}>
+          <Ionicons name={isDone ? 'checkmark-circle' : 'ellipse-outline'} size={30} color={isDone ? colors.brand : '#C5CAD1'} />
+        </Pressable>
+      )}
+    </Pressable>
+  );
+}
+
+function FavWeather({ race }: { race: Race }) {
+  const { data } = useRaceWeather(race);
+  if (!data) return null;
+  return (
+    <View style={styles.favWeather}>
+      <Ionicons name={data.icon as keyof typeof Ionicons.glyphMap} size={16} color={colors.brand} />
+      <Text style={styles.favWeatherText} numberOfLines={1}>
+        대회날 {data.text} {data.tMin}~{data.tMax}° · 강수 {data.rain}%
+      </Text>
+    </View>
+  );
+}
+
 function NextFavorite({ race }: { race?: Race }) {
   if (!race) {
     return (
@@ -74,6 +142,7 @@ function NextFavorite({ race }: { race?: Race }) {
           <Text style={styles.favMeta} numberOfLines={1}>
             {race.location ?? race.city ?? race.region} · {distChips(race).join(' · ')}
           </Text>
+          <FavWeather race={race} />
         </View>
         <Text style={styles.favDd}>{n === 0 ? '오늘' : `D-${n}`}</Text>
       </Pressable>
@@ -143,7 +212,7 @@ export default function HomeScreen() {
         <Text style={styles.logo}>
           <Text style={{ color: colors.brand }}>RUN</Text> 전국 마라톤
         </Text>
-        <Pressable onPress={() => router.push('/favorites')} hitSlop={10}>
+        <Pressable onPress={() => goMy('fav')} hitSlop={10}>
           <Ionicons name="heart-outline" size={25} color={colors.text} />
         </Pressable>
       </View>
@@ -260,7 +329,12 @@ export default function HomeScreen() {
           </>
         )}
 
-        <SectionHead title="내 관심 대회" sub="다음 대회까지 남은 날짜는?" onMore={() => router.push('/favorites')} />
+        <SectionHead title="나의 훈련" sub="목표 대회까지 차근차근" onMore={() => goMy('plan')} />
+        <View style={styles.pad}>
+          <TodayTraining />
+        </View>
+
+        <SectionHead title="내 관심 대회" sub="다음 대회까지 남은 날짜는?" onMore={() => goMy('fav')} />
         <View style={styles.pad}>
           <NextFavorite race={nextFav} />
         </View>
@@ -336,6 +410,13 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  train: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  trainIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  trainLabel: { fontSize: 12, fontWeight: '700', color: colors.brand },
+  trainTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
+  trainSub: { fontSize: 13, color: colors.textSub, marginTop: 2 },
+  favWeather: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  favWeatherText: { fontSize: 13, color: colors.brand, fontWeight: '600', flexShrink: 1 },
   screen: { flex: 1, backgroundColor: colors.bg },
   top: {
     flexDirection: 'row',

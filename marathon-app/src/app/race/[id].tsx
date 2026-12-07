@@ -1,10 +1,15 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { DistTags } from '@/components/DistTags';
 import { StatusBadge } from '@/components/StatusBadge';
-import { findRace, sourceName, useRaceData } from '@/data/races';
-import { ddayLabel, formatDate } from '@/lib/date';
+import { findRace, type Race, sourceName, useRaceData } from '@/data/races';
+import { addToCalendar } from '@/lib/calendar';
+import { daysUntil, ddayLabel, formatDate } from '@/lib/date';
+import { alertSettings, fmtAlertTime, plannedFor } from '@/lib/raceAlerts';
+import { recordStore } from '@/lib/records';
+import { FORECAST_DAYS, raceGeo, useRaceWeather } from '@/lib/weather';
 import { toggleFavorite, useFavorites } from '@/lib/favorites';
 import { colors, shadow } from '@/lib/theme';
 
@@ -35,6 +40,69 @@ function Button({
   );
 }
 
+function WeatherCard({ race }: { race: Race }) {
+  const { loading, data } = useRaceWeather(race);
+  const n = daysUntil(race.date);
+  const geo = raceGeo(race);
+  if (n < 0 || !geo) return null;
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>대회일 날씨</Text>
+      {n >= FORECAST_DAYS ? (
+        <Text style={styles.muted}>대회 {FORECAST_DAYS}일 전부터 예보가 보여요. (D-{n})</Text>
+      ) : loading ? (
+        <Text style={styles.muted}>예보를 불러오는 중…</Text>
+      ) : !data ? (
+        <Text style={styles.muted}>지금은 예보를 불러올 수 없어요.</Text>
+      ) : (
+        <>
+          <View style={styles.wxRow}>
+            <Ionicons name={data.icon as keyof typeof Ionicons.glyphMap} size={40} color={colors.brand} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.wxMain}>
+                {data.text} · {data.tMin}° ~ {data.tMax}°
+              </Text>
+              <Text style={styles.wxSub}>
+                아침 8시 체감 {data.feels}° · 강수확률 {data.rain}% · 바람 {data.wind}m/s
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.notes}>👕 {data.tip}</Text>
+          <Text style={styles.src}>
+            {geo.exact ? '대회장' : `${race.region} 중심`} 기준 예보 · 날짜가 가까울수록 정확해요
+          </Text>
+        </>
+      )}
+    </View>
+  );
+}
+
+function AlertInfo({ race, favorite }: { race: Race; favorite: boolean }) {
+  const settings = alertSettings.use();
+  if (race.kind === 'past' || daysUntil(race.date) < 0) return null;
+  const list = favorite && settings.on ? plannedFor(race, settings) : [];
+  return (
+    <Pressable style={[styles.card, styles.alertCard]} onPress={() => router.push('/settings')}>
+      <Ionicons name={list.length ? 'notifications' : 'notifications-outline'} size={22} color={list.length ? colors.brand : colors.textMuted} />
+      <View style={{ flex: 1 }}>
+        {!favorite ? (
+          <Text style={styles.rowText}>관심 대회로 추가하면 접수 시작·마감과 대회 전날 알림을 받아요.</Text>
+        ) : !settings.on ? (
+          <Text style={styles.rowText}>대회 알림이 꺼져 있어요. 눌러서 켤 수 있어요.</Text>
+        ) : list.length ? (
+          list.map((a) => (
+            <Text key={a.id} style={styles.rowText}>
+              {fmtAlertTime(a.at)} · {a.title}
+            </Text>
+          ))
+        ) : (
+          <Text style={styles.rowText}>남은 알림이 없어요.</Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
 const naverSearch = (q: string) => `https://search.naver.com/search.naver?query=${encodeURIComponent(q)}`;
 const naverMap = (q: string) => `https://map.naver.com/p/search/${encodeURIComponent(q)}`;
 
@@ -43,6 +111,7 @@ export default function RaceDetailScreen() {
   useRaceData();
   const race = findRace(id);
   const favorites = useFavorites();
+  const records = recordStore.use();
 
   if (!race) {
     return (
@@ -53,6 +122,7 @@ export default function RaceDetailScreen() {
   }
 
   const favorite = favorites.has(race.id);
+  const myRecord = records.find((r) => r.raceId === race.id);
   const ovs = race.kind === 'ovs';
   const past = race.kind === 'past';
   const dd = ddayLabel(race.date);
@@ -116,6 +186,9 @@ export default function RaceDetailScreen() {
         </View>
       </View>
 
+      <WeatherCard race={race} />
+      <AlertInfo race={race} favorite={favorite} />
+
       {race.notes && (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>대회 안내</Text>
@@ -146,6 +219,52 @@ export default function RaceDetailScreen() {
         label={past ? '결과·후기 검색 ›' : '접수·요강 검색 ›'}
         onPress={() => Linking.openURL(naverSearch(ovs ? `${race.name} ${race.date.slice(0, 4)}` : race.name))}
       />
+      {!past && (
+        <View style={styles.btnRow}>
+          <View style={{ flex: 1 }}>
+            <Button
+              label="📅 대회일 캘린더"
+              onPress={() =>
+                addToCalendar({
+                  title: race.name,
+                  date: race.date,
+                  location: place,
+                  details: [`종목: ${race.dist}`, race.homepage ?? ''].filter(Boolean).join('\n'),
+                })
+              }
+            />
+          </View>
+          {race.registration && daysUntil(race.registration.end) >= 0 && (
+            <View style={{ flex: 1 }}>
+              <Button
+                label="📅 접수기간 캘린더"
+                onPress={() =>
+                  addToCalendar({
+                    title: `[접수] ${race.name}`,
+                    date: race.registration!.start,
+                    endDate: race.registration!.end,
+                    details: race.homepage,
+                  })
+                }
+              />
+            </View>
+          )}
+        </View>
+      )}
+      {!past && !race.cancelled && race.tags.some((t) => t !== 'etc') && daysUntil(race.date) > 7 && (
+        <Button
+          label="🏃 이 대회로 훈련 계획 만들기"
+          onPress={() => router.push({ pathname: '/plan-setup', params: { raceId: race.id } })}
+        />
+      )}
+      {daysUntil(race.date) <= 0 && (
+        <Button
+          label={myRecord ? '🏅 내 기록 보기·수정' : '🏅 내 완주 기록 남기기'}
+          onPress={() =>
+            router.push({ pathname: '/record-edit', params: myRecord ? { id: myRecord.id } : { raceId: race.id } })
+          }
+        />
+      )}
       <Button label="공유하기" onPress={() => Share.share({ message: shareText })} />
 
       {!!race.src?.length && (
@@ -203,4 +322,9 @@ const styles = StyleSheet.create({
   buttonTextOutline: { color: colors.brand },
   src: { fontSize: 12, color: colors.textMuted, lineHeight: 18 },
   muted: { fontSize: 14, color: colors.textMuted },
+  wxRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  wxMain: { fontSize: 17, fontWeight: '800', color: colors.text },
+  wxSub: { fontSize: 13, color: colors.textSub, marginTop: 2 },
+  alertCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  btnRow: { flexDirection: 'row', gap: 10 },
 });

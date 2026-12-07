@@ -17,16 +17,18 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: '#A3A9B2',
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.line, height: 64, paddingTop: 6 },
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
       <Tabs.Screen name="index" options={{ title: '홈', tabBarIcon: icon('home', 'home-outline') }} />
+      <Tabs.Screen name="races" options={{ title: '대회', tabBarIcon: icon('trophy', 'trophy-outline') }} />
       <Tabs.Screen name="map" options={{ title: '지도', tabBarIcon: icon('map', 'map-outline') }} />
+      <Tabs.Screen name="my" options={{ title: '내 러닝', tabBarIcon: icon('person-circle', 'person-circle-outline') }} />
       <Tabs.Screen
         name="videos"
-        options={{ title: '새 영상', tabBarIcon: icon('play-circle', 'play-circle-outline') }}
+        options={{ title: '영상', tabBarIcon: icon('play-circle', 'play-circle-outline') }}
       />
     </Tabs>
   );
