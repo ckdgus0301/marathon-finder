@@ -1,0 +1,83 @@
+# Expo 무료 빌드 횟수와 상관없이 GitHub 서버에서 직접 APK를 만든다.
+# GitHub 앱 → marathon-finder → Actions → "APK 직접 만들기 (무료)" → Run workflow
+# 서명 키는 Expo 서버에 있는 기존 키를 그대로 쓰므로 기존 앱 위에 업데이트 설치된다.
+# 결과: 이 저장소 Releases 에 42195.apk 로 올라간다.
+#   https://github.com/ckdgus0301/marathon-finder/releases/latest/download/42195.apk
+
+name: APK 직접 만들기 (무료)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: marathon-app
+    steps:
+      - name: 토큰 정리
+        working-directory: .
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          T=$(printf '%s' "$EXPO_TOKEN" | tr -d '[:space:]')
+          if [ -z "$T" ]; then echo "::error::EXPO_TOKEN 이 등록되지 않았습니다."; exit 1; fi
+          echo "::add-mask::$T"
+          echo "CLEAN_EXPO_TOKEN=$T" >> "$GITHUB_ENV"
+
+      - name: 빌드 공간 확보
+        working-directory: .
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: marathon-app/package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ env.CLEAN_EXPO_TOKEN }}
+
+      - name: 패키지 설치
+        run: npm ci
+
+      - name: APK 빌드 (이 서버에서 직접)
+        run: |
+          eas build --platform android --profile preview --local --non-interactive --output 42195.apk
+          unzip -l 42195.apk AndroidManifest.xml > /dev/null
+          ls -l 42195.apk
+
+      - name: 릴리스 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(node -p "require('./app.json').expo.version")
+          TAG="app-v$VER"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" 42195.apk --clobber
+          else
+            gh release create "$TAG" 42195.apk --title "42.195 앱 v$VER" --notes "42.195 (전국 마라톤 대회 앱) v$VER — 안드로이드 전용" --latest
+          fi
+          {
+            echo "## APK v$VER 완성"
+            echo ""
+            echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/42195.apk"
+            echo ""
+            echo "공유 링크에 올리기: marathon-finder-data → Actions → '앱 APK 공유 링크 올리기'에 위 주소와 버전 $VER 입력"
+          } >> "$GITHUB_STEP_SUMMARY"
