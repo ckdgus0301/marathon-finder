@@ -37,7 +37,10 @@ type StatusKind = RegistrationStatus['kind'];
 type Sheet = 'month' | 'status' | 'dist' | 'region' | 'more' | 'sort' | null;
 type Sort = 'date' | 'deadline';
 
-const TABS: [Tab, string][] = [
+// 'open' = 지금 접수할 수 있는 국내 대회만 모은 탭
+type ViewTab = Tab | 'open';
+const TABS: [ViewTab, string][] = [
+  ['open', '접수중'],
   ['dom', '국내 대회'],
   ['ovs', '해외 대회'],
   ['past', '지난 대회'],
@@ -58,7 +61,7 @@ const statusOf = (r: Race): StatusKind | null => (r.registration ? registrationS
 export default function RaceFinderScreen() {
   const params = useLocalSearchParams<{ region?: string; status?: string; tab?: string; t?: string; q?: string }>();
   const [initial] = useState(loadFilters);
-  const [tab, setTab] = useState<Tab>(initial.tab);
+  const [tab, setTab] = useState<ViewTab>(initial.tab);
   const [dists, setDists] = useState<Dist[]>(initial.dists);
   const [regions, setRegions] = useState<string[]>(initial.regions);
   const [continents, setContinents] = useState<string[]>(initial.continents);
@@ -81,7 +84,7 @@ export default function RaceFinderScreen() {
   // 홈 화면에서 지역·접수중 등을 눌러 들어온 경우
   useEffect(() => {
     if (!params.t) return;
-    if (params.tab === 'dom' || params.tab === 'ovs' || params.tab === 'past') setTab(params.tab);
+    if (params.tab === 'dom' || params.tab === 'ovs' || params.tab === 'past' || params.tab === 'open') setTab(params.tab);
     if (params.region) setRegions([params.region]);
     if (params.status === 'open') setStatuses(['open', 'urgent']);
     if (params.q) {
@@ -93,10 +96,16 @@ export default function RaceFinderScreen() {
   }, [params.t, params.tab, params.region, params.status, params.q]);
 
   useEffect(() => {
-    saveFilters({ tab, dists, regions, continents });
+    saveFilters({ tab: tab === 'open' ? 'dom' : tab, dists, regions, continents });
   }, [tab, dists, regions, continents]);
 
-  const pool = useMemo(() => racesFor(tab), [tab, updated]);
+  const pool = useMemo(() => {
+    if (tab !== 'open') return racesFor(tab);
+    // 접수중·마감임박만, 마감 빠른 순
+    return racesFor('dom')
+      .filter((r) => !r.cancelled && ['open', 'urgent'].includes(statusOf(r) ?? ''))
+      .sort((a, b) => a.registration!.end.localeCompare(b.registration!.end) || a.date.localeCompare(b.date));
+  }, [tab, updated]);
   const months = useMemo(() => {
     const ms = [...new Set(pool.map((r) => r.date.slice(0, 7)))].sort();
     return tab === 'past' ? ms.reverse() : ms;
@@ -148,7 +157,7 @@ export default function RaceFinderScreen() {
   }, [base]);
 
   const sections = useMemo(() => {
-    if (tab === 'dom' && sort === 'deadline') return filtered.length ? [{ title: '', data: filtered }] : [];
+    if ((tab === 'dom' && sort === 'deadline') || tab === 'open') return filtered.length ? [{ title: '', data: filtered }] : [];
     const groups = new Map<string, Race[]>();
     for (const r of filtered) {
       const key = r.date.slice(0, 7);
@@ -158,7 +167,7 @@ export default function RaceFinderScreen() {
     return [...groups].map(([key, data]) => ({ title: monthLabel(key), data }));
   }, [filtered, tab, sort]);
 
-  const changeTab = (t: Tab) => {
+  const changeTab = (t: ViewTab) => {
     setTab(t);
     setMonth('');
     setCalDay('');
@@ -214,7 +223,9 @@ export default function RaceFinderScreen() {
             <Ionicons name="chevron-down" size={16} color={colors.textSub} />
           </Pressable>
         ) : (
-          <Text style={styles.sortText}>{tab === 'past' ? '최근 대회 순' : '대회일 빠른 순'}</Text>
+          <Text style={styles.sortText}>
+            {tab === 'past' ? '최근 대회 순' : tab === 'open' ? `접수 마감 빠른 순 · ${filtered.length}개` : '대회일 빠른 순'}
+          </Text>
         )}
         <View style={styles.seg}>
           {(

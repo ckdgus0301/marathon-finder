@@ -342,7 +342,7 @@ export default function HomeScreen() {
         <SectionHead
           title="다가오는 마라톤 일정"
           sub="지금 신청할 수 있는 국내 대회"
-          onMore={() => goRaces({ tab: 'dom', status: 'open' })}
+          onMore={() => goRaces({ tab: 'open' })}
         />
         <ScrollView
           horizontal

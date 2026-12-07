@@ -1,12 +1,25 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
 import { colors } from '@/lib/theme';
 
 // 대회 접수 페이지를 앱 안에서 연다 (회원가입·로그인·결제까지 앱 안에서 진행)
 const WebView = RNWebView as any;
 type WebViewHandle = { goBack: () => void; reload: () => void };
+
+/** 삼성 인터넷으로 이어서 열기 (없으면 기본 브라우저) */
+export async function openInSamsung(url: string) {
+  if (Platform.OS === 'android') {
+    try {
+      await Linking.openURL(`samsunginternet://open?url=${encodeURIComponent(url)}`);
+      return;
+    } catch {
+      // 삼성 인터넷이 없으면 기본 브라우저
+    }
+  }
+  Linking.openURL(url).catch(() => Alert.alert('브라우저를 열 수 없어요'));
+}
 
 /** 결제 앱(카드사·카카오페이·토스 등) 호출 주소를 휴대폰 앱으로 넘긴다 */
 async function openAppLink(url: string) {
@@ -46,6 +59,33 @@ export default function ApplyScreen() {
   const [loading, setLoading] = useState(true);
   const [canBack, setCanBack] = useState(false);
   const [current, setCurrent] = useState(url);
+  const fellBack = useRef(false);
+
+  // 휴대폰 뒤로 가기: 접수 페이지 안에서 먼저 뒤로
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (canBack) {
+        web.current?.goBack();
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [canBack]);
+
+  /** 앱 안에서 안 열리면 삼성 인터넷으로 자동으로 넘긴다 */
+  const fallback = useCallback(
+    (why: string) => {
+      if (fellBack.current) return;
+      fellBack.current = true;
+      const target = current ?? url;
+      Alert.alert('삼성 인터넷으로 이어서 할게요', `${why}\n같은 페이지를 삼성 인터넷으로 열어 신청을 계속할 수 있어요.`, [
+        { text: '앱에 남기', style: 'cancel', onPress: () => (fellBack.current = false) },
+        { text: '삼성 인터넷으로 열기', onPress: () => target && openInSamsung(target) },
+      ]);
+    },
+    [current, url],
+  );
 
   if (!url) return null;
 
@@ -60,8 +100,8 @@ export default function ApplyScreen() {
         <Pressable style={styles.barBtn} onPress={() => web.current?.reload()}>
           <Text style={styles.barText}>새로고침</Text>
         </Pressable>
-        <Pressable style={styles.barBtn} onPress={() => Linking.openURL(current ?? url)}>
-          <Text style={styles.barText}>브라우저로 열기</Text>
+        <Pressable style={styles.barBtn} onPress={() => openInSamsung(current ?? url)}>
+          <Text style={styles.barText}>삼성 인터넷으로</Text>
         </Pressable>
       </View>
 
@@ -74,18 +114,27 @@ export default function ApplyScreen() {
         domStorageEnabled
         thirdPartyCookiesEnabled
         sharedCookiesEnabled
+        mixedContentMode="always"
+        allowFileAccess
+        allowsInlineMediaPlayback
+        javaScriptCanOpenWindowsAutomatically
         setSupportMultipleWindows={false}
         allowsBackForwardNavigationGestures
         onLoadEnd={() => setLoading(false)}
         onNavigationStateChange={(s: { canGoBack: boolean; url: string }) => {
           setCanBack(s.canGoBack);
-          setCurrent(s.url);
+          if (/^https?:/i.test(s.url)) setCurrent(s.url);
         }}
         onShouldStartLoadWithRequest={(req: { url: string }) => {
           if (/^(https?|about|data|blob|javascript):/i.test(req.url)) return true;
           openAppLink(req.url);
           return false;
         }}
+        onError={() => fallback('이 페이지는 앱 안에서 열리지 않아요.')}
+        onHttpError={(e: { nativeEvent: { statusCode: number; url: string } }) => {
+          if (e.nativeEvent.statusCode >= 500) fallback('접수 사이트에서 오류가 났어요.');
+        }}
+        onRenderProcessGone={() => web.current?.reload()}
       />
       {loading && (
         <View style={styles.loading}>
@@ -94,7 +143,8 @@ export default function ApplyScreen() {
         </View>
       )}
       <Text style={styles.note}>
-        접수·결제는 대회 주최 측 사이트에서 진행돼요. 결제가 안 되면 ‘브라우저로 열기’를 눌러 주세요.
+        접수·결제는 대회 주최 측 사이트에서 진행돼요. 결제가 멈추거나 안 넘어가면 위의 ‘삼성 인터넷으로’를 눌러
+        이어서 하세요. 로그인 상태는 다시 해야 할 수 있어요.
       </Text>
     </View>
   );
