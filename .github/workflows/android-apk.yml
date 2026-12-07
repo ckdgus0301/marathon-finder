@@ -34,6 +34,19 @@ jobs:
             echo "::error::EXPO_TOKEN 이 등록되지 않았습니다. 저장소 Settings → Secrets and variables → Actions 에서 추가하세요."
             exit 1
           fi
+          # 복사할 때 딸려 온 공백·줄바꿈 제거
+          T=$(printf '%s' "$EXPO_TOKEN" | tr -d '[:space:]')
+          echo "::add-mask::$T"
+          LEN=${#T}
+          if LC_ALL=C printf '%s' "$T" | grep -q '[^A-Za-z0-9_-]'; then
+            echo "::error::EXPO_TOKEN 값에 토큰에 쓰이지 않는 글자(…, 한글, 따옴표 등)가 들어 있습니다. expo.dev에서 토큰을 새로 만들어 복사 버튼으로 복사한 뒤 다시 등록하세요. (현재 길이 ${LEN}자)"
+            exit 1
+          fi
+          if [ "$LEN" -lt 30 ]; then
+            echo "::error::EXPO_TOKEN 값이 너무 짧습니다(${LEN}자). 화면에 잘려 보이는 값(N5HM… 등)이 아니라 전체 토큰을 복사해 등록하세요."
+            exit 1
+          fi
+          echo "CLEAN_EXPO_TOKEN=$T" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v5
 
@@ -46,7 +59,7 @@ jobs:
       - uses: expo/expo-github-action@v8
         with:
           eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
+          token: ${{ env.CLEAN_EXPO_TOKEN }}
 
       - name: 패키지 설치
         run: npm ci
