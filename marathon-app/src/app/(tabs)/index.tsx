@@ -210,7 +210,7 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.top}>
         <Text style={styles.logo}>
-          <Text style={{ color: colors.brand }}>RUN</Text> 전국 마라톤
+          <Text style={{ color: colors.brand }}>42</Text>.195
         </Text>
         <Pressable onPress={() => goMy('fav')} hitSlop={10}>
           <Ionicons name="heart-outline" size={25} color={colors.text} />

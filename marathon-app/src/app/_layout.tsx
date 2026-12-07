@@ -6,7 +6,7 @@ import { Alert, AppState, Linking, Pressable, ScrollView, Text, View } from 'rea
 import { useRaceData } from '@/data/races';
 import { useFavorites } from '@/lib/favorites';
 import { alertSettings, syncRaceAlerts } from '@/lib/raceAlerts';
-import { alertsOn, checkAndNotify, enableAlerts } from '@/lib/videoAlerts';
+import { alertsOn, checkAndNotify, disableAlerts, enableAlerts } from '@/lib/videoAlerts';
 import { loadSavedRaces, refreshRaces } from '@/lib/sync';
 import { colors } from '@/lib/theme';
 
@@ -61,7 +61,25 @@ export default function RootLayout() {
 
   // 새 영상 알림: 앱을 켤 때 권한·백그라운드 확인 등록, 켜져 있는 동안 10분마다 확인
   useEffect(() => {
-    if (alertsOn()) enableAlerts().then(() => checkAndNotify()).catch(() => {});
+    // 처음 한 번은 알림을 어디에 쓰는지 먼저 설명하고 권한을 묻는다
+    const start = () => enableAlerts().then(() => checkAndNotify()).catch(() => {});
+    Notifications.getPermissionsAsync()
+      .then(({ status, canAskAgain }) => {
+        if (status === 'granted') {
+          if (alertsOn()) start();
+          return;
+        }
+        if (!canAskAgain || !alertsOn()) return;
+        Alert.alert(
+          '알림을 보내 드릴까요?',
+          '관심 대회의 접수 시작·마감, 대회 전날 준비물, 즐겨 보는 러닝 유튜버의 새 영상을 알려 드려요. 설정에서 언제든 끌 수 있어요.',
+          [
+            { text: '나중에', style: 'cancel', onPress: () => disableAlerts() },
+            { text: '알림 받기', onPress: start },
+          ],
+        );
+      })
+      .catch(() => {});
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') checkAndNotify().catch(() => {});
     }, 10 * 60e3);

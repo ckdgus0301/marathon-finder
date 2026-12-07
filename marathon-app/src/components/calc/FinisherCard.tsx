@@ -67,7 +67,7 @@ export function FinisherCardTool() {
       <View style={st.previewWrap}>
         <View ref={card} collapsable={false} style={[st.card, { backgroundColor: c.bg }]}>
           <View style={st.cardHead}>
-            <Text style={[st.brand, { color: c.accent }]}>RUN 전국 마라톤</Text>
+            <Text style={[st.brand, { color: c.accent }]}>42.195</Text>
             <View style={[st.headLine, { backgroundColor: c.accent }]} />
           </View>
           <Text style={[st.finished, { color: c.text }]}>FINISHED</Text>

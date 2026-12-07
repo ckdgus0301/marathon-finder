@@ -69,7 +69,7 @@ function WeatherCard({ race }: { race: Race }) {
           </View>
           <Text style={styles.notes}>👕 {data.tip}</Text>
           <Text style={styles.src}>
-            {geo.exact ? '대회장' : `${race.region} 중심`} 기준 예보 · 날짜가 가까울수록 정확해요
+            {geo.exact ? '대회장' : `${race.region} 중심`} 기준 예보 · 날짜가 가까울수록 정확해요 · 날씨 데이터 Open-Meteo.com (CC BY 4.0)
           </Text>
         </>
       )}
@@ -189,11 +189,8 @@ export default function RaceDetailScreen() {
       <WeatherCard race={race} />
       <AlertInfo race={race} favorite={favorite} />
 
-      {race.notes && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>대회 안내</Text>
-          <Text style={styles.notes}>{race.notes}</Text>
-        </View>
+      {!past && race.homepage && (
+        <Text style={styles.src}>대회 요강·코스·기념품 등 자세한 안내는 공식 홈페이지에서 확인하세요.</Text>
       )}
 
       {!!race.timing?.length && (

@@ -22,6 +22,10 @@ export const REGION_CENTER: Record<string, [number, number]> = {
   제주: [33.4996, 126.5312],
 };
 
+// OpenStreetMap 타일 정책: 일반·위장 User-Agent 금지 → 앱 이름과 연락처를 밝힌다
+export const MAP_USER_AGENT =
+  '42195-marathon-app/1.2 (non-commercial; +https://github.com/ckdgus0301/marathon-finder-data)';
+
 export const MAP_HTML = `<!doctype html>
 <html><head>
 <meta charset="utf-8" />
@@ -31,7 +35,7 @@ export const MAP_HTML = `<!doctype html>
 <style>
   html, body, #map { margin: 0; height: 100%; background: #EEF1F4; }
   .leaflet-tile-pane { filter: saturate(0.55) brightness(1.04) contrast(0.95); }
-  .leaflet-control-attribution { font-size: 9px; background: rgba(255,255,255,.7) !important; }
+  .leaflet-control-attribution { font-size: 11px; background: rgba(255,255,255,.85) !important; }
   .cl { display: flex; align-items: center; justify-content: center; border-radius: 50%;
         background: #2F7BF5; color: #fff; font: 800 15px -apple-system, Roboto, sans-serif;
         border: 3px solid #fff; box-shadow: 0 4px 12px rgba(23, 58, 120, .28); }
@@ -52,7 +56,7 @@ export const MAP_HTML = `<!doctype html>
   // OpenStreetMap 기본 지도 (키 불필요). 색을 살짝 빼서 점이 잘 보이게 한다.
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18,
-    attribution: '© OpenStreetMap'
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   }).addTo(map);
 
   const send = (m) => window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(m));

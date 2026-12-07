@@ -13,7 +13,7 @@ import { distChips } from '@/components/RaceCard';
 import { findRace, type Race, racesFor, REGIONS, todayKST, useRaceData } from '@/data/races';
 import { ddayLabel, registrationStatus, shortDate, STATUS_SHORT } from '@/lib/date';
 import { toggleFavorite, useFavorites } from '@/lib/favorites';
-import { MAP_HTML, REGION_CENTER } from '@/lib/mapHtml';
+import { MAP_USER_AGENT, MAP_HTML, REGION_CENTER } from '@/lib/mapHtml';
 import { colors, shadow } from '@/lib/theme';
 
 type Period = 'all' | 'month' | 'next' | 'open';
@@ -115,6 +115,7 @@ export default function MapScreen() {
           if (m.type === 'blank') setPicked(null);
         }}
         setSupportMultipleWindows={false}
+        userAgent={MAP_USER_AGENT}
       />
       {!ready && (
         <View style={styles.loading}>

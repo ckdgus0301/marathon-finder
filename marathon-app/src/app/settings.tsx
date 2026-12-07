@@ -77,10 +77,20 @@ export default function SettingsScreen() {
             <Ionicons name="open-outline" size={18} color={colors.textMuted} />
           </Pressable>
         ))}
+        <Pressable style={st.row} onPress={() => Linking.openURL('https://github.com/ckdgus0301/marathon-finder-data/issues')}>
+          <Ionicons name="chatbox-ellipses-outline" size={22} color={colors.brand} />
+          <View style={{ flex: 1 }}>
+            <Text style={st.rowText}>정보 수정·삭제 요청</Text>
+            <Text style={st.rowSub}>잘못된 일정이나 출처 문의를 남겨 주세요</Text>
+          </View>
+          <Ionicons name="open-outline" size={18} color={colors.textMuted} />
+        </Pressable>
       </View>
       <Text style={st.note}>
         대회 일정은 매일 아침 여러 일정 사이트를 모아 자동으로 갱신돼요. 일정·접수·참가비는 바뀔 수 있으니 참가 전 반드시 주최 측 공식
-        홈페이지에서 확인하세요. 날씨 예보: Open-Meteo.{'\n\n'}자료 출처: {getSources().map((x) => x.name).join(' · ')}
+        홈페이지에서 확인하세요.{'\n\n'}대회 정보 출처: {getSources().map((x) => x.name).join(' · ')}
+        {'\n'}지도 © OpenStreetMap contributors · 날씨 데이터 Open-Meteo.com (CC BY 4.0) · 영상의 저작권은 각 유튜브 채널에 있어요.
+        {'\n\n'}이 앱은 개인이 만든 비상업 앱이에요. 광고나 유료 기능이 없고, 기록·훈련 계획은 이 휴대폰에만 저장돼요.
         {'\n'}앱 버전 {Constants.expoConfig?.version ?? '-'}
       </Text>
     </ScrollView>
