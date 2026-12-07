@@ -129,6 +129,7 @@ export default function RootLayout() {
         <Stack.Screen name='shoes' options={{ title: '러닝화 보기', headerBackTitle: '뒤로' }} />
         <Stack.Screen name='calc' options={{ title: '러닝 계산기', headerBackTitle: '뒤로' }} />
         <Stack.Screen name='race/[id]' options={{ title: '대회 정보', headerBackTitle: '뒤로' }} />
+        <Stack.Screen name='apply' options={{ title: '대회 신청', headerBackTitle: '뒤로' }} />
       </Stack>
     </>
   );

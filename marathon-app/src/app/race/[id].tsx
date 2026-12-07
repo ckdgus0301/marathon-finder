@@ -6,7 +6,7 @@ import { DistTags } from '@/components/DistTags';
 import { StatusBadge } from '@/components/StatusBadge';
 import { findRace, type Race, sourceName, useRaceData } from '@/data/races';
 import { addToCalendar } from '@/lib/calendar';
-import { daysUntil, ddayLabel, formatDate } from '@/lib/date';
+import { daysUntil, ddayLabel, formatDate, registrationStatus } from '@/lib/date';
 import { alertSettings, fmtAlertTime, plannedFor } from '@/lib/raceAlerts';
 import { recordStore } from '@/lib/records';
 import { FORECAST_DAYS, raceGeo, useRaceWeather } from '@/lib/weather';
@@ -104,6 +104,19 @@ function AlertInfo({ race, favorite }: { race: Race; favorite: boolean }) {
 }
 
 const naverSearch = (q: string) => `https://search.naver.com/search.naver?query=${encodeURIComponent(q)}`;
+
+/** 신청 페이지: 공식 홈페이지 → 대회 안내 페이지 → 접수 검색 순 */
+const applyUrl = (race: Race) =>
+  race.homepage ?? race.ref ?? naverSearch(`${race.name} ${race.kind === 'ovs' ? race.date.slice(0, 4) + ' 신청' : '접수'}`);
+
+function applyLabel(race: Race) {
+  const base = race.homepage || race.ref ? '🏁 앱에서 대회 신청하기' : '🏁 접수 페이지 찾아 신청하기';
+  if (race.kind !== 'dom' || !race.registration) return base;
+  const s = registrationStatus(race.registration).kind;
+  if (s === 'closed') return '🏁 공식 홈페이지 보기 (접수 마감)';
+  if (s === 'before') return '🏁 신청 페이지 미리 보기 (접수 전)';
+  return base;
+}
 const naverMap = (q: string) => `https://map.naver.com/p/search/${encodeURIComponent(q)}`;
 
 export default function RaceDetailScreen() {
@@ -209,8 +222,17 @@ export default function RaceDetailScreen() {
         label={favorite ? '♥ 관심 대회 해제' : '♡ 관심 대회 추가'}
         onPress={() => toggleFavorite(race.id)}
       />
-      {race.homepage && (
-        <Button label="공식 홈페이지 / 접수 ›" onPress={() => Linking.openURL(race.homepage!)} />
+      {!past && !race.cancelled && (
+        <Button
+          filled
+          label={applyLabel(race)}
+          onPress={() =>
+            router.push({ pathname: '/apply', params: { url: applyUrl(race), name: race.name } })
+          }
+        />
+      )}
+      {race.homepage && (past || race.cancelled) && (
+        <Button label="공식 홈페이지 ›" onPress={() => Linking.openURL(race.homepage!)} />
       )}
       <Button
         label={past ? '결과·후기 검색 ›' : '접수·요강 검색 ›'}
