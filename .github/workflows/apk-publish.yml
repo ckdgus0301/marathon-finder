@@ -1,0 +1,64 @@
+# 가장 최근에 완성된 안드로이드 APK를 내려받아 이 실행의 결과물(apk)로 남긴다.
+# 공유용 고정 링크(marathon-finder-data 저장소 Releases)에 올릴 때 쓴다.
+# GitHub 앱 → marathon-finder → Actions → "최신 APK 가져오기" → Run workflow
+
+name: 최신 APK 가져오기
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: marathon-app
+    steps:
+      - name: 토큰 정리
+        working-directory: .
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          T=$(printf '%s' "$EXPO_TOKEN" | tr -d '[:space:]')
+          echo "::add-mask::$T"
+          echo "CLEAN_EXPO_TOKEN=$T" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: marathon-app/package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ env.CLEAN_EXPO_TOKEN }}
+
+      - name: 패키지 설치
+        run: npm ci
+
+      - name: 최신 완성 APK 찾기·내려받기
+        run: |
+          eas build:list --platform android --status finished --limit 5 --json --non-interactive > builds.json
+          node -e '
+            const b = require("./builds.json").find((x) => (x.artifacts?.buildUrl ?? "").endsWith(".apk"));
+            if (!b) { console.error("완성된 APK 빌드가 없습니다"); process.exit(1); }
+            require("fs").writeFileSync("apk.txt", [b.artifacts.buildUrl, b.appVersion ?? "", b.id].join("\n"));
+          '
+          URL=$(sed -n 1p apk.txt); VER=$(sed -n 2p apk.txt)
+          curl -fsSL "$URL" -o 42195.apk
+          ls -l 42195.apk
+          echo "APK_VERSION=$VER" >> "$GITHUB_ENV"
+          {
+            echo "## 최신 APK v${VER}"
+            echo ""
+            echo "Expo 다운로드 주소: ${URL}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ env.APK_VERSION }}
+          path: marathon-app/42195.apk
+          retention-days: 7
