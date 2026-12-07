@@ -115,7 +115,10 @@ export default function ApplyScreen() {
         thirdPartyCookiesEnabled
         sharedCookiesEnabled
         mixedContentMode="always"
-        allowFileAccess
+        allowFileAccess={false}
+        allowFileAccessFromFileURLs={false}
+        allowUniversalAccessFromFileURLs={false}
+        saveFormDataDisabled
         allowsInlineMediaPlayback
         javaScriptCanOpenWindowsAutomatically
         setSupportMultipleWindows={false}
@@ -126,7 +129,9 @@ export default function ApplyScreen() {
           if (/^https?:/i.test(s.url)) setCurrent(s.url);
         }}
         onShouldStartLoadWithRequest={(req: { url: string }) => {
-          if (/^(https?|about|data|blob|javascript):/i.test(req.url)) return true;
+          if (/^(https?|about|blob):/i.test(req.url)) return true;
+          // 휴대폰 파일·내부 데이터 주소는 열지 않는다
+          if (/^(file|content|data|javascript):/i.test(req.url)) return false;
           openAppLink(req.url);
           return false;
         }}
