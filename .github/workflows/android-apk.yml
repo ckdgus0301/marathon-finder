@@ -26,6 +26,7 @@ jobs:
         working-directory: marathon-app
     steps:
       - name: 토큰 확인
+        working-directory: .
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
