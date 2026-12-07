@@ -48,6 +48,7 @@ jobs:
             require("fs").writeFileSync("apk.txt", [b.artifacts.buildUrl, b.appVersion ?? "", b.id].join("\n"));
           '
           URL=$(sed -n 1p apk.txt); VER=$(sed -n 2p apk.txt)
+          echo "APK_URL=$URL"
           curl -fsSL "$URL" -o 42195.apk
           ls -l 42195.apk
           echo "APK_VERSION=$VER" >> "$GITHUB_ENV"
