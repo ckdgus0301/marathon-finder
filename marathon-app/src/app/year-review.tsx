@@ -67,7 +67,9 @@ export default function YearReviewScreen() {
         <Ionicons name="trophy-outline" size={52} color={colors.brand} />
         <Text style={st.emptyTitle}>완주 기록을 남기면 결산을 만들어 드려요</Text>
         <Text style={st.emptySub}>대회를 마친 뒤 기록을 추가해 보세요.</Text>
-        <MainButton label="기록 추가" icon="add" onPress={() => router.push('/record-edit')} />
+        <View style={{ alignSelf: 'stretch' }}>
+          <MainButton label="기록 추가" icon="add" onPress={() => router.push('/record-edit')} />
+        </View>
       </View>
     );
   }

@@ -7,6 +7,7 @@ import { Alert, AppState, Linking, Pressable, ScrollView, Text, View, Platform }
 import { useRaceData } from '@/data/races';
 import { useFavorites } from '@/lib/favorites';
 import { alertSettings, checkReopened, regTimeStore, syncRaceAlerts } from '@/lib/raceAlerts';
+import { checkUpdateOnLaunch } from '@/lib/appUpdate';
 import { alertsOn, checkAndNotify, disableAlerts, enableAlerts } from '@/lib/videoAlerts';
 import { loadSavedRaces, refreshRaces } from '@/lib/sync';
 import { colors } from '@/lib/theme';
@@ -63,6 +64,16 @@ export default function RootLayout() {
     refreshRaces();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && refreshRaces());
     return () => sub.remove();
+  }, []);
+
+  // 새 버전 확인: 안드로이드는 덮어쓰기 업데이트 안내, 웹앱은 새 배포면 다시 불러오기
+  useEffect(() => {
+    const t = setTimeout(() => checkUpdateOnLaunch().catch(() => {}), 4000);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && Platform.OS === 'web' && checkUpdateOnLaunch().catch(() => {}));
+    return () => {
+      clearTimeout(t);
+      sub.remove();
+    };
   }, []);
 
   // 새 영상 알림: 앱을 켤 때 권한·백그라운드 확인 등록, 켜져 있는 동안 10분마다 확인

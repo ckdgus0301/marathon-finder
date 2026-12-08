@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import Constants from 'expo-constants';
 import { useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { getSources, RECORD_SITES, useRaceData } from '@/data/races';
 import { applyBackup, backupFileName, describeBackup, makeBackup, parseBackup } from '@/lib/backup';
+import { checkUpdateManually, currentVersion } from '@/lib/appUpdate';
 import { pickBackupFile, saveBackupFile } from '@/lib/backupIO';
 import { useFavorites } from '@/lib/favorites';
 import { alertPermission, alertSettings, type AlertSettings, syncRaceAlerts } from '@/lib/raceAlerts';
@@ -29,6 +29,7 @@ export default function SettingsScreen() {
   const [msg, setMsg] = useState('');
   const [alertMsg, setAlertMsg] = useState('');
   const [backupMsg, setBackupMsg] = useState('');
+  const [updMsg, setUpdMsg] = useState('');
 
   const exportBackup = async () => {
     try {
@@ -144,6 +145,31 @@ export default function SettingsScreen() {
           '백업 파일은 카카오톡 나와의 채팅, 구글 드라이브, 아이폰 파일 앱 등 원하는 곳에 보관하세요. 앱이 파일을 어디로 보내지 않아요.'}
       </Text>
 
+      <Text style={st.head}>앱 버전</Text>
+      <View style={st.card}>
+        <Pressable
+          style={st.row}
+          onPress={async () => {
+            setUpdMsg('확인 중…');
+            setUpdMsg(await checkUpdateManually());
+          }}
+        >
+          <Ionicons name="sparkles-outline" size={22} color={colors.brand} />
+          <View style={{ flex: 1 }}>
+            <Text style={st.rowText}>업데이트 확인</Text>
+            <Text style={st.rowSub}>
+              지금 v{currentVersion()}
+              {updMsg ? ` · ${updMsg}` : ''}
+            </Text>
+          </View>
+        </Pressable>
+      </View>
+      <Text style={st.note}>
+        {Platform.OS === 'web'
+          ? '웹앱은 열 때마다 자동으로 최신 버전이 돼요.'
+          : '새 버전이 나오면 앱을 켤 때 알려 드려요. 앱을 지우지 말고 받은 파일을 그대로 설치하면 덮어쓰기 업데이트돼서 관심 대회·기록·훈련 계획이 그대로 남아요.'}
+      </Text>
+
       <Text style={st.head}>대회 정보</Text>
       <View style={st.card}>
         <Pressable
@@ -184,7 +210,7 @@ export default function SettingsScreen() {
         홈페이지에서 확인하세요.{'\n\n'}대회 정보 출처: {getSources().map((x) => x.name).join(' · ')}
         {'\n'}지도 © OpenStreetMap contributors · 날씨 데이터 Open-Meteo.com (CC BY 4.0) · 영상의 저작권은 각 유튜브 채널에 있어요.
         {'\n\n'}이 앱은 개인이 만든 비상업 앱이에요. 광고나 유료 기능이 없고, 회원가입·로그인이 없어요.{'\n'}관심 대회·기록·훈련 계획은 이 휴대폰에만 저장되고 어디로도 보내지 않아요. 위치·연락처·사진·카메라 권한도 쓰지 않아요.{'\n'}대회 신청 화면에서 입력하는 이름·연락처·결제 정보는 앱을 거치지 않고 해당 대회 접수 사이트로 바로 전달돼요.
-        {'\n'}앱 버전 {Constants.expoConfig?.version ?? '-'}
+        {'\n'}앱 버전 v{currentVersion()}
       </Text>
     </ScrollView>
   );

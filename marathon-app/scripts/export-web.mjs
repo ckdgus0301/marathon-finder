@@ -9,11 +9,16 @@ import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs
 import { join } from 'node:path';
 
 const BASE = '/marathon-finder-data/app';
+// 배포마다 다른 번호: 켜져 있던 웹앱이 version.json과 비교해 새 배포면 새로 불러온다
+const BUILD = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14);
+const VERSION = JSON.parse(readFileSync('app.json', 'utf8')).expo.version;
 
 execSync('npx expo export -p web --clear', {
   stdio: 'inherit',
-  env: { ...process.env, WEB_BASE_URL: BASE },
+  env: { ...process.env, WEB_BASE_URL: BASE, EXPO_PUBLIC_WEB_BUILD: BUILD },
 });
+
+writeFileSync(join('dist', 'version.json'), JSON.stringify({ version: VERSION, build: BUILD }));
 
 const repo = join('..', 'marathon-data');
 if (existsSync(join(repo, 'races.json'))) {
