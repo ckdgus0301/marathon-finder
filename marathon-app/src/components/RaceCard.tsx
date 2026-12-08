@@ -34,10 +34,20 @@ function DateTile({ race }: { race: Race }) {
   const dd = ddayLabel(race.date);
   return (
     <View style={[styles.tile, { backgroundColor: `${tint}14` }]}>
-      <Text style={[styles.tileMonth, { color: tint }]}>{d.getMonth() + 1}월</Text>
-      <Text style={[styles.tileDay, { color: tint }]}>{d.getDate()}</Text>
-      <Text style={[styles.tileWd, { color: tint }]}>{WEEKDAYS[d.getDay()]}요일</Text>
-      {dd !== '종료' && <Text style={[styles.tileDd, { backgroundColor: tint }]}>{dd}</Text>}
+      <Text style={[styles.tileMonth, { color: tint }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        {d.getMonth() + 1}월
+      </Text>
+      <Text style={[styles.tileDay, { color: tint }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        {d.getDate()}
+      </Text>
+      <Text style={[styles.tileWd, { color: tint }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        {WEEKDAYS[d.getDay()]}요일
+      </Text>
+      {dd !== '종료' && (
+        <Text style={[styles.tileDd, { backgroundColor: tint }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+          {dd}
+        </Text>
+      )}
     </View>
   );
 }
@@ -76,8 +86,15 @@ export function RaceCard({
             </View>
             <View style={styles.metaRow}>
               <Ionicons name="calendar-outline" size={15} color={colors.textMuted} />
-              <Text style={styles.meta}>{shortDate(race.date)}</Text>
-              {ovs && race.size && <Text style={styles.metaLight}> · {race.size}</Text>}
+              {/* 날짜는 줄이지 않고, 규모 글이 길면 한 줄로 자른다 (글자 크기를 키운 휴대폰에서 날짜가 세로로 쪼개지던 문제) */}
+              <Text style={styles.metaDate} numberOfLines={1}>
+                {shortDate(race.date)}
+              </Text>
+              {ovs && !!race.size && (
+                <Text style={styles.metaLight} numberOfLines={1}>
+                  · {race.size}
+                </Text>
+              )}
             </View>
             <View style={styles.chips}>
               {race.major && <Text style={[styles.chip, styles.chipMajor]}>세계 메이저</Text>}
@@ -138,7 +155,8 @@ const styles = StyleSheet.create({
   cancelled: { textDecorationLine: 'line-through', color: colors.textMuted },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   meta: { flexShrink: 1, fontSize: 14, color: colors.textSub },
-  metaLight: { fontSize: 13, color: colors.textMuted },
+  metaDate: { flexShrink: 0, fontSize: 14, color: colors.textSub },
+  metaLight: { flex: 1, minWidth: 0, fontSize: 13, color: colors.textMuted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 2 },
   chip: {
     fontSize: 12,
@@ -154,7 +172,10 @@ const styles = StyleSheet.create({
   chipTiming: { color: colors.brand, backgroundColor: colors.brandSoft },
   tile: {
     width: 84,
-    height: 96,
+    minHeight: 96,
+    paddingTop: 16,
+    paddingBottom: 8,
+    alignSelf: 'flex-start',
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
