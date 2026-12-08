@@ -133,3 +133,78 @@ export function useRaceWeather(race?: Race) {
   }, [id]);
   return state;
 }
+
+// ---- 대회 당일 모드: 시간대별 날씨 (오전 5시 ~ 오후 2시) ----
+export interface HourWeather {
+  hour: number;
+  temp: number;
+  feels: number;
+  rain: number; // 강수확률(%)
+  wind: number; // m/s
+  text: string;
+  icon: string; // Ionicons 이름
+}
+
+const hourlyCache = new Map<string, { at: number; data: HourWeather[] | null }>();
+
+export async function fetchRaceHourly(race: Race): Promise<HourWeather[] | null> {
+  const geo = raceGeo(race);
+  const n = daysUntil(race.date);
+  if (!geo || n < 0 || n >= FORECAST_DAYS) return null;
+  const key = `${geo.lat.toFixed(2)},${geo.lng.toFixed(2)},${race.date}`;
+  const hit = hourlyCache.get(key);
+  if (hit && Date.now() - hit.at < 3600e3) return hit.data;
+
+  const q = new URLSearchParams({
+    latitude: String(geo.lat),
+    longitude: String(geo.lng),
+    hourly: 'temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m',
+    wind_speed_unit: 'ms',
+    timezone: 'Asia/Seoul',
+    start_date: race.date,
+    end_date: race.date,
+  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`, { signal: ctrl.signal });
+    if (!res.ok) return null;
+    const h = (await res.json()).hourly;
+    if (!h?.time?.length) return null;
+    const data: HourWeather[] = (h.time as string[])
+      .map((t, i) => {
+        const [text, icon] = describe(h.weather_code[i] ?? 0);
+        return {
+          hour: Number(t.slice(11, 13)),
+          temp: Math.round(h.temperature_2m[i]),
+          feels: Math.round(h.apparent_temperature[i]),
+          rain: Math.round(h.precipitation_probability[i] ?? 0),
+          wind: Math.round((h.wind_speed_10m[i] ?? 0) * 10) / 10,
+          text,
+          icon,
+        };
+      })
+      .filter((x) => x.hour >= 5 && x.hour <= 14);
+    hourlyCache.set(key, { at: Date.now(), data });
+    return data;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function useRaceHourly(race?: Race) {
+  const [data, setData] = useState<HourWeather[] | null>(null);
+  const id = race?.id;
+  useEffect(() => {
+    if (!race) return;
+    let alive = true;
+    fetchRaceHourly(race).then((d) => alive && setData(d));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  return data;
+}

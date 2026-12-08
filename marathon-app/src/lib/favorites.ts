@@ -37,3 +37,22 @@ export function toggleFavorite(id: string) {
 export function useFavorites(): Set<string> {
   return useSyncExternalStore(subscribe, () => favorites);
 }
+
+/** 지금 관심 대회 id 목록 */
+export const getFavorites = (): string[] => [...favorites];
+
+/** 관심 대회 목록을 통째로 바꾼다 (백업 불러오기) */
+export function setFavorites(ids: Iterable<string>) {
+  favorites = new Set(ids);
+  try {
+    Storage.setItemSync(KEY, JSON.stringify([...favorites]));
+  } catch {
+    // 저장 실패해도 이번 실행 중에는 화면에 반영된다.
+  }
+  listeners.forEach((l) => l());
+}
+
+/** 관심 대회로 추가 (이미 있으면 그대로) */
+export function addFavorite(id: string) {
+  if (!favorites.has(id)) toggleFavorite(id);
+}

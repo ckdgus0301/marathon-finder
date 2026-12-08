@@ -28,7 +28,7 @@ export interface Race {
   location?: string;
   geo?: { lat: number; lng: number };
   organizer?: string;
-  registration?: { start: string; end: string };
+  registration?: { start: string; end: string; time?: string }; // time: 접수 시작 시각 'HH:MM' (알 때만)
   fee?: string;
   homepage?: string;
   notes?: string;
@@ -188,6 +188,23 @@ export function racesFor(tab: Tab): Race[] {
 
 export function findRace(id: string): Race | undefined {
   return current.all.get(id);
+}
+
+/** 예정 → 지난 대회로 넘어가며 id가 바뀐 대회도 찾는다. id가 없으면 날짜·이름으로 찾는다. */
+export function findRaceLoose(id?: string, name?: string, date?: string): Race | undefined {
+  if (id) {
+    const hit = current.all.get(id);
+    if (hit) return hit;
+  }
+  const key = id ? id.replace(/^(dom|past|ovs)-/, '') : '';
+  const pool = [...current.all.values(), ...current.past];
+  if (key) {
+    const hit = pool.find((r) => r.id.endsWith(`-${key}`));
+    if (hit) return hit;
+  }
+  const s = name ? slug(name) : '';
+  if (!date || s.length < 2) return undefined;
+  return pool.find((r) => r.date === date && (slug(r.name).includes(s) || s.includes(slug(r.name))));
 }
 
 export const RECORD_SITES = [

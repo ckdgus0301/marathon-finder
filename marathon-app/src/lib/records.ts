@@ -22,6 +22,7 @@ export interface RunRecord {
   sec: number; // 완주 시간(초)
   raceId?: string;
   memo?: string;
+  region?: string; // 국내 시도 또는 '해외' (결산 완주 지도용)
 }
 
 export const recordStore = createStore<RunRecord[]>('records:v1', []);

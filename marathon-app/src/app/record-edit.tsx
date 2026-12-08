@@ -4,7 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-nati
 import { Chip } from '@/components/Chip';
 import { TimeField } from '@/components/calc/ui';
 import { MainButton } from '@/components/my/common';
-import { findRace, todayKST } from '@/data/races';
+import { findRace, findRaceLoose, REGIONS, todayKST } from '@/data/races';
 import { fmtPace, toSec } from '@/lib/calc';
 import { deleteRecord, REC_DISTS, type RecDist, recDistKm, recordStore, saveRecord } from '@/lib/records';
 import { colors, shadow } from '@/lib/theme';
@@ -24,6 +24,10 @@ export default function RecordEditScreen() {
   const [m, setM] = useState(t ? String(Math.floor((t % 3600) / 60)) : '');
   const [s, setS] = useState(t ? String(t % 60) : '');
   const [memo, setMemo] = useState(existing?.memo ?? '');
+  // 지역: 대회와 연결된 기록이면 대회 지역을 미리 골라 둔다 (러닝 결산 완주 지도에 쓰임)
+  const linked = existing?.raceId ? findRaceLoose(existing.raceId) : race;
+  const auto = linked ? (linked.kind === 'ovs' ? '해외' : linked.region) : undefined;
+  const [region, setRegion] = useState<string | undefined>(existing?.region ?? auto);
 
   const sec = toSec(h, m, s);
   const dkm = recDistKm(dist, Number(km) || 0);
@@ -42,6 +46,7 @@ export default function RecordEditScreen() {
       sec,
       raceId: existing?.raceId ?? race?.id,
       memo: memo.trim() || undefined,
+      region: region || undefined,
     });
     router.back();
   };
@@ -75,6 +80,16 @@ export default function RecordEditScreen() {
         <TextInput style={st.input} value={memo} onChangeText={setMemo} placeholder="예: 첫 서브4, 후반 쥐남" placeholderTextColor="#B4BAC3" />
       </View>
 
+      <View style={st.card}>
+        <Text style={st.label}>지역 (선택)</Text>
+        <Text style={st.hint}>러닝 결산의 완주 지도에 표시돼요.</Text>
+        <View style={st.chips}>
+          {[...REGIONS, '해외'].map((r) => (
+            <Chip key={r} label={r} active={region === r} onPress={() => setRegion(region === r ? undefined : r)} />
+          ))}
+        </View>
+      </View>
+
       <MainButton label="저장" onPress={save} />
       {existing && (
         <MainButton
@@ -96,7 +111,9 @@ export default function RecordEditScreen() {
           }
         />
       )}
-      <Text style={st.hint}>기록은 이 휴대폰에만 저장돼요. 앱을 지우면 기록도 함께 지워지니 주의하세요.</Text>
+      <Text style={st.hint}>
+        기록은 이 휴대폰에만 저장돼요. 앱을 지우면 기록도 함께 지워지니 알림·설정의 &apos;백업 파일 만들기&apos;로 보관해 두세요.
+      </Text>
     </ScrollView>
   );
 }

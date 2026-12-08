@@ -1,25 +1,57 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { todayKST } from '@/data/races';
 import { daysUntil, formatDate, shortDate, WEEKDAYS } from '@/lib/date';
 import { fmtTime } from '@/lib/calc';
 import {
-  buildWeeks,
   clearPlan,
   currentWeekIndex,
-  doneStore,
+  fmtZone,
   LEVELS,
+  type PaceBasis,
+  type PaceZone,
   PLAN_DISTS,
-  planStore,
   SESSION_COLOR,
   SESSION_LABEL,
   type Session,
   toggleDone,
 } from '@/lib/plan';
+import { usePlanView } from '@/lib/planView';
 import { colors } from '@/lib/theme';
 import { Card, Empty, MainButton, SectionTitle } from './common';
+
+/** 내 훈련 페이스: 목표 기록 또는 내 완주 기록으로 예상한 구간별 페이스 */
+function PaceCard({ basis, zones }: { basis: PaceBasis | null; zones: PaceZone[] | null }) {
+  if (!basis || !zones) {
+    return (
+      <Pressable style={[st.paceEmpty]} onPress={() => router.push('/plan-setup')}>
+        <Ionicons name="speedometer-outline" size={22} color={colors.brand} />
+        <Text style={st.paceEmptyText}>
+          목표 기록을 넣거나 완주 기록을 남기면 훈련마다 맞춤 페이스를 알려 드려요.
+        </Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+      </Pressable>
+    );
+  }
+  return (
+    <Card style={{ gap: 4 }}>
+      <Text style={st.paceTitle}>내 훈련 페이스</Text>
+      <Text style={st.paceBasis}>{basis.label}</Text>
+      {zones.map((z) => (
+        <View key={z.key} style={st.zone}>
+          <View style={[st.zoneDot, { backgroundColor: SESSION_COLOR[z.key] }]} />
+          <View style={{ flex: 1 }}>
+            <Text style={st.zoneLabel}>{z.label}</Text>
+            <Text style={st.zoneDesc}>{z.desc}</Text>
+          </View>
+          <Text style={st.zonePace}>{fmtZone(z)}/km</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
 
 function SessionRow({ x, done }: { x: Session; done: boolean }) {
   const today = todayKST();
@@ -33,9 +65,12 @@ function SessionRow({ x, done }: { x: Session; done: boolean }) {
       </View>
       <View style={[st.bar, { backgroundColor: SESSION_COLOR[x.type] }]} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[st.rowTitle, done && st.doneText]}>
-          {SESSION_LABEL[x.type]} {x.km}km
-        </Text>
+        <View style={st.titleRow}>
+          <Text style={[st.rowTitle, done && st.doneText]}>
+            {SESSION_LABEL[x.type]} {x.km}km
+          </Text>
+          {x.adj && <Text style={st.adjTag}>조정{x.orig ? ` (원래 ${x.orig}km)` : ''}</Text>}
+        </View>
         <Text style={st.rowDesc}>{x.desc}</Text>
       </View>
       <Ionicons
@@ -48,12 +83,10 @@ function SessionRow({ x, done }: { x: Session; done: boolean }) {
 }
 
 export function PlanPanel() {
-  const plan = planStore.use();
-  const done = doneStore.use();
-  const weeks = useMemo(() => (plan ? buildWeeks(plan) : []), [plan]);
+  const view = usePlanView();
   const [sel, setSel] = useState<number | null>(null);
 
-  if (!plan) {
+  if (!view) {
     return (
       <Empty
         icon="barbell"
@@ -65,6 +98,7 @@ export function PlanPanel() {
     );
   }
 
+  const { plan, done, weeks, basis, zones, adjust } = view;
   const cur = currentWeekIndex(weeks);
   const wi = sel ?? cur;
   const week = weeks[wi];
@@ -104,6 +138,8 @@ export function PlanPanel() {
         )}
       </Card>
 
+      <PaceCard basis={basis} zones={zones} />
+
       {week && (
         <>
           <View style={st.weekNav}>
@@ -123,11 +159,20 @@ export function PlanPanel() {
               <Ionicons name="chevron-forward" size={24} color={wi === weeks.length - 1 ? '#D0D4DA' : colors.text} />
             </Pressable>
           </View>
+          {adjust && adjust.weekNo === week.no && (
+            <View style={st.adjCard}>
+              <Ionicons name="git-compare-outline" size={20} color={colors.warn} />
+              <Text style={st.adjText}>{adjust.note} 무리하지 말고 다시 흐름을 만들어요.</Text>
+            </View>
+          )}
           <Card style={{ paddingVertical: 6 }}>
             {week.sessions.map((x) => (
               <SessionRow key={x.id} x={x} done={done.includes(x.id)} />
             ))}
-            <Text style={st.rest}>나머지 요일은 쉬거나 가벼운 걷기·스트레칭을 하세요. 칸을 누르면 완료 표시가 돼요.</Text>
+            <Text style={st.rest}>
+              나머지 요일은 쉬거나 가벼운 걷기·스트레칭을 하세요. 칸을 누르면 완료 표시가 돼요.
+              {done.length ? '' : ' 완료 표시를 하면 빠뜨린 훈련에 맞춰 다음 주 계획을 자동으로 조정해 드려요.'}
+            </Text>
           </Card>
         </>
       )}
@@ -200,4 +245,17 @@ const st = StyleSheet.create({
   wDone: { width: 50, fontSize: 13, color: colors.textMuted, textAlign: 'right' },
   note: { fontSize: 12, color: colors.textMuted, lineHeight: 18 },
   startNote: { fontSize: 13, color: colors.brand, lineHeight: 19, fontWeight: '600' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  adjTag: { fontSize: 11, fontWeight: '800', color: colors.warn, backgroundColor: '#FFF4E6', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
+  adjCard: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: '#FFF4E6', borderRadius: 14, padding: 14 },
+  adjText: { flex: 1, fontSize: 13, lineHeight: 19, color: colors.warn, fontWeight: '600' },
+  paceEmpty: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.brandSoft, borderRadius: 14, padding: 14 },
+  paceEmptyText: { flex: 1, fontSize: 13, lineHeight: 19, color: colors.brand, fontWeight: '600' },
+  paceTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
+  paceBasis: { fontSize: 12, color: colors.textMuted, marginBottom: 6 },
+  zone: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
+  zoneDot: { width: 10, height: 10, borderRadius: 5 },
+  zoneLabel: { fontSize: 14, fontWeight: '700', color: colors.text },
+  zoneDesc: { fontSize: 12, color: colors.textMuted },
+  zonePace: { fontSize: 14, fontWeight: '800', color: colors.text },
 });

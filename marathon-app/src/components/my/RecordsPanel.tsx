@@ -70,12 +70,15 @@ export function RecordsPanel() {
           );
         })}
       </View>
-      <Card style={st.year}>
-        <Ionicons name="trophy" size={22} color="#F59F00" />
-        <Text style={st.yearText}>
-          올해 {thisYear.length}개 대회 · 총 {Math.round(totalKm * 10) / 10}km 완주
-        </Text>
-      </Card>
+      <Pressable onPress={() => router.push('/year-review')}>
+        <Card style={st.year}>
+          <Ionicons name="trophy" size={22} color="#F59F00" />
+          <Text style={[st.yearText, { flex: 1 }]}>
+            올해 {thisYear.length}개 대회 · 총 {Math.round(totalKm * 10) / 10}km 완주
+          </Text>
+          <Text style={st.yearMore}>결산 보기 ›</Text>
+        </Card>
+      </Pressable>
 
       <MainButton label="기록 추가" icon="add" onPress={() => router.push('/record-edit')} />
 
@@ -103,6 +106,7 @@ const st = StyleSheet.create({
   pbSub: { fontSize: 12, color: colors.textMuted },
   year: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 },
   yearText: { fontSize: 15, fontWeight: '700', color: colors.text },
+  yearMore: { fontSize: 13, fontWeight: '800', color: colors.brand },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   tag: { width: 48, paddingVertical: 6, borderRadius: 8, alignItems: 'center' },
   tagText: { fontSize: 13, fontWeight: '800' },

@@ -18,7 +18,12 @@ import { type Race, racesFor, RECORD_SITES, REGIONS, todayKST, useRaceData } fro
 import { daysUntil, registrationStatus, shortDate } from '@/lib/date';
 import { useFavorites } from '@/lib/favorites';
 import { useHomeFeed } from '@/lib/homeFeed';
-import { buildWeeks, doneStore, planStore, SESSION_COLOR, SESSION_LABEL, toggleDone } from '@/lib/plan';
+import { planStore, SESSION_COLOR, SESSION_LABEL, toggleDone } from '@/lib/plan';
+import { usePlanView } from '@/lib/planView';
+import { isReopened, reopenStore } from '@/lib/raceAlerts';
+import { raceDayTarget } from '@/lib/raceDay';
+import { recordStore } from '@/lib/records';
+import { RaceDayPanel } from '@/components/RaceDayPanel';
 import { useRaceWeather } from '@/lib/weather';
 import { refreshRaces } from '@/lib/sync';
 import { timeAgo, useVideos } from '@/lib/videos';
@@ -54,16 +59,11 @@ function SectionHead({ title, sub, onMore }: { title: string; sub?: string; onMo
 /** 관심 대회 D-day 카드 */
 /** 오늘(또는 다음) 훈련 카드 */
 function TodayTraining() {
-  const plan = planStore.use();
-  const done = doneStore.use();
-  const next = useMemo(() => {
-    if (!plan) return undefined;
-    const today = todayKST();
-    return buildWeeks(plan)
-      .flatMap((w) => w.sessions)
-      .find((x) => x.date >= today);
-  }, [plan]);
-  if (!plan) {
+  const view = usePlanView();
+  const today = todayKST();
+  const next = view?.weeks.flatMap((w) => w.sessions).find((x) => x.date >= today);
+  const done = view?.done ?? [];
+  if (!view) {
     return (
       <Pressable style={[styles.card, styles.train]} onPress={() => goMy('plan')}>
         <View style={[styles.trainIcon, { backgroundColor: '#E6FCF5' }]}>
@@ -160,8 +160,24 @@ export default function HomeScreen() {
   const { videos } = useVideos();
   const latest = videos.filter((v) => !v.short).slice(0, 6);
   const today = todayKST();
+  const plan = planStore.use();
+  const records = recordStore.use();
+  const reopened = reopenStore.use();
+
+  // 대회 전날·당일: 홈 맨 위를 대회 당일 모드로 바꾼다
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const raceDay = useMemo(() => raceDayTarget(favorites, plan), [favorites, plan, updated, today]);
+
+  // 연말·연초: 올해(1월이면 지난해) 러닝 결산 안내
+  const month = Number(today.slice(5, 7));
+  const recapYear = month === 12 ? today.slice(0, 4) : month === 1 ? String(Number(today.slice(0, 4)) - 1) : null;
+  const recapCount = recapYear ? records.filter((r) => r.date.startsWith(recapYear)).length : 0;
 
   const dom = useMemo(() => racesFor('dom').filter((r) => !r.cancelled), [updated]);
+  const reopenRaces = useMemo(
+    () => dom.filter((r) => favorites.has(r.id) && isReopened(r, reopened[r.id])),
+    [dom, favorites, reopened],
+  );
   const allUpcoming = useMemo(() => [...dom, ...racesFor('ovs')], [dom]);
 
   const nextFav = useMemo(
@@ -232,6 +248,40 @@ export default function HomeScreen() {
           />
         }
       >
+        {raceDay && <RaceDayPanel target={raceDay} />}
+
+        {reopenRaces.map((r) => (
+          <Pressable
+            key={r.id}
+            style={[styles.card, styles.notice]}
+            onPress={() => router.push({ pathname: '/race/[id]', params: { id: r.id } })}
+          >
+            <Ionicons name="notifications" size={22} color={colors.heart} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.noticeTitle}>추가 접수가 열렸어요</Text>
+              <Text style={styles.noticeSub} numberOfLines={1}>
+                {r.name} · ~{shortDate(r.registration!.end)}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Pressable>
+        ))}
+
+        {!raceDay && !!recapYear && recapCount > 0 && (
+          <Pressable
+            style={[styles.card, styles.notice]}
+            onPress={() => router.push({ pathname: '/year-review', params: { year: recapYear } })}
+          >
+            <Ionicons name="trophy" size={22} color="#F59F00" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.noticeTitle}>{recapYear} 러닝 결산이 준비됐어요</Text>
+              <Text style={styles.noticeSub}>완주 {recapCount}회 · 기록과 완주 지도를 카드로 공유해 보세요</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </Pressable>
+        )}
+
+        {!raceDay && (
         <View style={styles.hero}>
           <View style={styles.heroBadge}>
             <Ionicons name="flag" size={13} color={colors.brand} />
@@ -259,6 +309,7 @@ export default function HomeScreen() {
           </View>
           <Text style={styles.updated}>대회 일정 매일 아침 자동 갱신 · 최종 {updated.slice(5)}</Text>
         </View>
+        )}
 
         <View style={styles.features}>
           {FEATURES.map((x) => (
@@ -523,4 +574,7 @@ const styles = StyleSheet.create({
   records: { flexDirection: 'row', gap: 10 },
   record: { flex: 1, alignItems: 'center', paddingVertical: 18, gap: 6 },
   recordText: { fontSize: 14, fontWeight: '700', color: colors.text },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  noticeTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
+  noticeSub: { fontSize: 13, color: colors.textSub, marginTop: 2 },
 });
