@@ -157,7 +157,10 @@ export function paceBasis(p: Plan, records: RunRecord[] = recordStore.get()): Pa
   return {
     sec: Math.round(best.sec),
     from: 'record',
-    label: `${rLabel} ${fmtTime(r.sec)}(${shortDate(r.date, false)}) 기록으로 예상한 ${distLabel} ${fmtTime(best.sec)} 기준`,
+    label:
+      Math.abs(recDistKm(r.dist, r.km) - km) < 0.05
+        ? `내 ${distLabel} 기록 ${fmtTime(r.sec)}(${shortDate(r.date, false)}) 기준`
+        : `${rLabel} ${fmtTime(r.sec)}(${shortDate(r.date, false)}) 기록으로 예상한 ${distLabel} ${fmtTime(best.sec)} 기준`,
   };
 }
 

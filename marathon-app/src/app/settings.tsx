@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { getSources, RECORD_SITES, useRaceData } from '@/data/races';
+import { applyBackup, backupFileName, describeBackup, makeBackup, parseBackup } from '@/lib/backup';
+import { pickBackupFile, saveBackupFile } from '@/lib/backupIO';
 import { useFavorites } from '@/lib/favorites';
 import { alertPermission, alertSettings, type AlertSettings, syncRaceAlerts } from '@/lib/raceAlerts';
 import { refreshRaces } from '@/lib/sync';
@@ -26,6 +28,49 @@ export default function SettingsScreen() {
   const s = alertSettings.use();
   const [msg, setMsg] = useState('');
   const [alertMsg, setAlertMsg] = useState('');
+  const [backupMsg, setBackupMsg] = useState('');
+
+  const exportBackup = async () => {
+    try {
+      const b = makeBackup();
+      const r = await saveBackupFile(backupFileName(b), JSON.stringify(b));
+      if (r === 'downloaded') setBackupMsg(`백업 파일을 내려받았어요 (${describeBackup(b)})`);
+      else if (r === 'shared') setBackupMsg(`백업 파일을 만들었어요 (${describeBackup(b)})`);
+      else if (r === 'unavailable') setBackupMsg('이 기기에서는 파일 공유를 쓸 수 없어요');
+    } catch {
+      setBackupMsg('백업 파일을 만들지 못했어요');
+    }
+  };
+
+  const importBackup = async () => {
+    let text: string | null;
+    try {
+      text = await pickBackupFile();
+    } catch {
+      setBackupMsg('파일을 열지 못했어요');
+      return;
+    }
+    if (!text) return;
+    const b = parseBackup(text);
+    if (!b) {
+      setBackupMsg('42.195 백업 파일이 아니에요. 이 앱에서 만든 백업 파일을 골라 주세요.');
+      return;
+    }
+    Alert.alert(
+      '백업 불러오기',
+      `${b.at} 백업 · ${describeBackup(b)}\n\n지금 내용에 합쳐서 불러올까요? 같은 기록은 백업 내용으로, 훈련 계획은 백업 것으로 바뀌어요.`,
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '불러오기',
+          onPress: () => {
+            applyBackup(b);
+            setBackupMsg(`불러왔어요: ${describeBackup(b)}`);
+          },
+        },
+      ],
+    );
+  };
 
   const change = async (patch: Partial<AlertSettings>) => {
     const next = { ...s, ...patch };
@@ -61,6 +106,13 @@ export default function SettingsScreen() {
           <View style={st.card}>
             <Toggle label="대회 알림 받기" sub={alertMsg || '관심 대회(♡)에 대해서만 알려 드려요'} value={s.on} onChange={(v) => change({ on: v })} />
             <Toggle label="접수 시작" sub="시작 전날 저녁 8시 + 당일 아침 9시" value={s.regStart} onChange={(v) => change({ regStart: v })} disabled={!s.on} />
+            <Toggle
+              label="접수 10분 전·정각"
+              sub="접수 시각을 아는 대회만 (대회 정보에서 시각 설정)"
+              value={s.regExact !== false}
+              onChange={(v) => change({ regExact: v })}
+              disabled={!s.on || !s.regStart}
+            />
             <Toggle label="접수 마감" sub="마감 전날 저녁 8시" value={s.regEnd} onChange={(v) => change({ regEnd: v })} disabled={!s.on} />
             <Toggle label="대회 전날 준비물" sub="대회 전날 저녁 7시" value={s.raceEve} onChange={(v) => change({ raceEve: v })} disabled={!s.on} />
           </View>
@@ -69,6 +121,28 @@ export default function SettingsScreen() {
           </Text>
         </>
       )}
+
+      <Text style={st.head}>백업·기기 이전</Text>
+      <View style={st.card}>
+        <Pressable style={st.row} onPress={exportBackup}>
+          <Ionicons name="cloud-upload-outline" size={22} color={colors.brand} />
+          <View style={{ flex: 1 }}>
+            <Text style={st.rowText}>백업 파일 만들기</Text>
+            <Text style={st.rowSub}>관심 대회·기록·훈련 계획을 파일 하나로 저장해요</Text>
+          </View>
+        </Pressable>
+        <Pressable style={st.row} onPress={importBackup}>
+          <Ionicons name="cloud-download-outline" size={22} color={colors.brand} />
+          <View style={{ flex: 1 }}>
+            <Text style={st.rowText}>백업 파일 불러오기</Text>
+            <Text style={st.rowSub}>새 휴대폰이나 아이폰 웹앱에서 백업 파일을 고르면 그대로 옮겨져요</Text>
+          </View>
+        </Pressable>
+      </View>
+      <Text style={st.note}>
+        {backupMsg ||
+          '백업 파일은 카카오톡 나와의 채팅, 구글 드라이브, 아이폰 파일 앱 등 원하는 곳에 보관하세요. 앱이 파일을 어디로 보내지 않아요.'}
+      </Text>
 
       <Text style={st.head}>대회 정보</Text>
       <View style={st.card}>

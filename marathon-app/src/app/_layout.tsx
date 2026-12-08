@@ -6,7 +6,7 @@ import * as Notifications from 'expo-notifications';
 import { Alert, AppState, Linking, Pressable, ScrollView, Text, View, Platform } from 'react-native';
 import { useRaceData } from '@/data/races';
 import { useFavorites } from '@/lib/favorites';
-import { alertSettings, syncRaceAlerts } from '@/lib/raceAlerts';
+import { alertSettings, checkReopened, regTimeStore, syncRaceAlerts } from '@/lib/raceAlerts';
 import { alertsOn, checkAndNotify, disableAlerts, enableAlerts } from '@/lib/videoAlerts';
 import { loadSavedRaces, refreshRaces } from '@/lib/sync';
 import { colors } from '@/lib/theme';
@@ -111,13 +111,15 @@ export default function RootLayout() {
   const favorites = useFavorites();
   const updated = useRaceData();
   const settings = alertSettings.use();
+  const regTimes = regTimeStore.use();
   useEffect(() => {
-    if (Platform.OS === 'web') return;
     const t = setTimeout(() => {
-      syncRaceAlerts(favorites).catch(() => {});
+      // 마감됐던 관심 대회의 추가 접수 확인 (웹앱은 홈 화면 안내만)
+      checkReopened(favorites).catch(() => {});
+      if (Platform.OS !== 'web') syncRaceAlerts(favorites).catch(() => {});
     }, 1500);
     return () => clearTimeout(t);
-  }, [favorites, updated, settings]);
+  }, [favorites, updated, settings, regTimes]);
 
   return (
     <>
@@ -139,6 +141,7 @@ export default function RootLayout() {
         <Stack.Screen name='calc' options={{ title: '러닝 계산기', headerBackTitle: '뒤로' }} />
         <Stack.Screen name='race/[id]' options={{ title: '대회 정보', headerBackTitle: '뒤로' }} />
         <Stack.Screen name='apply' options={{ title: '대회 신청', headerBackTitle: '뒤로' }} />
+        <Stack.Screen name='year-review' options={{ title: '러닝 결산', headerBackTitle: '뒤로' }} />
       </Stack>
     </>
   );

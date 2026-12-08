@@ -253,7 +253,7 @@ export default function HomeScreen() {
         {reopenRaces.map((r) => (
           <Pressable
             key={r.id}
-            style={[styles.card, styles.notice]}
+            style={[styles.card, styles.alertRow]}
             onPress={() => router.push({ pathname: '/race/[id]', params: { id: r.id } })}
           >
             <Ionicons name="notifications" size={22} color={colors.heart} />
@@ -269,7 +269,7 @@ export default function HomeScreen() {
 
         {!raceDay && !!recapYear && recapCount > 0 && (
           <Pressable
-            style={[styles.card, styles.notice]}
+            style={[styles.card, styles.alertRow]}
             onPress={() => router.push({ pathname: '/year-review', params: { year: recapYear } })}
           >
             <Ionicons name="trophy" size={22} color="#F59F00" />
@@ -574,7 +574,7 @@ const styles = StyleSheet.create({
   records: { flexDirection: 'row', gap: 10 },
   record: { flex: 1, alignItems: 'center', paddingVertical: 18, gap: 6 },
   recordText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  alertRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   noticeTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
   noticeSub: { fontSize: 13, color: colors.textSub, marginTop: 2 },
 });

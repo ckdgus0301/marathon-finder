@@ -1,17 +1,89 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import type { ReactNode } from 'react';
-import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DistTags } from '@/components/DistTags';
 import { StatusBadge } from '@/components/StatusBadge';
 import { findRace, type Race, sourceName, useRaceData } from '@/data/races';
 import { addToCalendar } from '@/lib/calendar';
 import { daysUntil, ddayLabel, formatDate, registrationStatus } from '@/lib/date';
-import { alertSettings, fmtAlertTime, plannedFor } from '@/lib/raceAlerts';
+import {
+  alertSettings,
+  fmtAlertTime,
+  isReopened,
+  normTime,
+  plannedFor,
+  regTimeStore,
+  reopenStore,
+  setRegTime,
+  regTimeOf,
+} from '@/lib/raceAlerts';
 import { recordStore } from '@/lib/records';
 import { FORECAST_DAYS, raceGeo, useRaceWeather } from '@/lib/weather';
-import { toggleFavorite, useFavorites } from '@/lib/favorites';
+import { addFavorite, toggleFavorite, useFavorites } from '@/lib/favorites';
 import { colors, shadow } from '@/lib/theme';
+
+const TIME_CHOICES = ['09:00', '10:00', '11:00', '13:00', '14:00'];
+
+/** 접수 정각 알림: 접수 시작 시각을 정하면 10분 전·정각에 알린다 (휴대폰 앱) */
+function RegTimeCard({ race, favorite }: { race: Race; favorite: boolean }) {
+  const times = regTimeStore.use();
+  const [custom, setCustom] = useState('');
+  const reg = race.registration;
+  if (Platform.OS === 'web' || race.kind !== 'dom' || !reg || daysUntil(reg.start) < 0) return null;
+  const mine = times[race.id];
+  const cur = mine ?? reg.time;
+  const pick = (t?: string) => {
+    setRegTime(race.id, t);
+    if (t && !favorite) addFavorite(race.id);
+  };
+  return (
+    <View style={[styles.card, { gap: 10 }]}>
+      <Text style={styles.cardTitle}>⏰ 접수 정각 알림</Text>
+      <Text style={styles.rowText}>
+        {cur
+          ? `${formatDate(reg.start)} ${cur} 접수 시작 → 10분 전과 정각에 알려 드려요.`
+          : '접수 시작 시각을 정하면 10분 전과 정각에 알려 드려요. 인기 대회는 몇 분 만에 마감될 수 있어요.'}
+      </Text>
+      {!!reg.time && !mine && <Text style={styles.src}>공지된 시각이에요. 바뀌었다면 아래에서 고쳐 주세요.</Text>}
+      <View style={styles.chips}>
+        {TIME_CHOICES.map((t) => (
+          <Pressable key={t} style={[styles.chip, cur === t && styles.chipOn]} onPress={() => pick(t)}>
+            <Text style={[styles.chipText, cur === t && { color: '#fff' }]}>{t}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={styles.timeRow}>
+        <TextInput
+          style={styles.timeInput}
+          value={custom}
+          onChangeText={setCustom}
+          placeholder="직접 입력 (예: 10:30)"
+          placeholderTextColor="#B4BAC3"
+          keyboardType="numbers-and-punctuation"
+          maxLength={5}
+        />
+        <Pressable
+          style={styles.timeBtn}
+          onPress={() => {
+            const t = normTime(custom);
+            if (!t) return Alert.alert('시각을 10:30처럼 입력해 주세요');
+            pick(t);
+            setCustom('');
+          }}
+        >
+          <Text style={styles.timeBtnText}>설정</Text>
+        </Pressable>
+        {!!mine && (
+          <Pressable style={styles.timeBtn} onPress={() => pick(undefined)}>
+            <Text style={styles.timeBtnText}>지우기</Text>
+          </Pressable>
+        )}
+      </View>
+      {!favorite && <Text style={styles.src}>시각을 고르면 관심 대회로 저장되고 알림이 예약돼요.</Text>}
+    </View>
+  );
+}
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -126,6 +198,7 @@ export default function RaceDetailScreen() {
   const race = findRace(id);
   const favorites = useFavorites();
   const records = recordStore.use();
+  const reopened = reopenStore.use();
 
   if (!race) {
     return (
@@ -185,9 +258,12 @@ export default function RaceDetailScreen() {
           {!ovs && !past && (
             <Row label="접수기간">
               {race.registration
-                ? `${formatDate(race.registration.start)} ~ ${formatDate(race.registration.end)}`
+                ? `${formatDate(race.registration.start)}${regTimeOf(race) ? ` ${regTimeOf(race)}` : ''} ~ ${formatDate(race.registration.end)}`
                 : '공식 홈페이지에서 확인'}
             </Row>
+          )}
+          {isReopened(race, reopened[race.id]) && (
+            <Text style={styles.reopen}>🔔 추가 접수가 열렸어요! (~{formatDate(race.registration!.end)})</Text>
           )}
           {!ovs && !past && <Row label="참가비">{race.fee ?? '공식 홈페이지에서 확인'}</Row>}
           {race.organizer && <Row label="주최">{race.organizer}</Row>}
@@ -201,6 +277,7 @@ export default function RaceDetailScreen() {
       </View>
 
       <WeatherCard race={race} />
+      <RegTimeCard race={race} favorite={favorite} />
       <AlertInfo race={race} favorite={favorite} />
 
       {!past && race.homepage && (
@@ -347,4 +424,13 @@ const styles = StyleSheet.create({
   wxSub: { fontSize: 13, color: colors.textSub, marginTop: 2 },
   alertCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   btnRow: { flexDirection: 'row', gap: 10 },
+  reopen: { fontSize: 14, fontWeight: '800', color: colors.heart, marginTop: 4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18, backgroundColor: colors.chip },
+  chipOn: { backgroundColor: colors.brand },
+  chipText: { fontSize: 14, fontWeight: '700', color: colors.textSub },
+  timeRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  timeInput: { flex: 1, height: 42, borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 15, color: colors.text, backgroundColor: colors.bg },
+  timeBtn: { height: 42, paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.brandSoft, justifyContent: 'center' },
+  timeBtnText: { fontSize: 14, fontWeight: '700', color: colors.brand },
 });

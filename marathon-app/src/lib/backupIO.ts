@@ -3,7 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 /** 백업 파일을 만들고 공유 창(드라이브·카카오톡 나와의 채팅 등)을 연다 */
-export async function saveBackupFile(name: string, text: string): Promise<'shared' | 'unavailable'> {
+export async function saveBackupFile(name: string, text: string): Promise<'shared' | 'unavailable' | 'downloaded' | 'cancelled'> {
   const file = new File(Paths.cache, name);
   if (file.exists) file.delete();
   file.create();
