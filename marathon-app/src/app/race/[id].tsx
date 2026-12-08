@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { DistTags } from '@/components/DistTags';
 import { StatusBadge } from '@/components/StatusBadge';
 import { findRace, type Race, sourceName, useRaceData } from '@/data/races';
@@ -79,7 +79,8 @@ function WeatherCard({ race }: { race: Race }) {
 
 function AlertInfo({ race, favorite }: { race: Race; favorite: boolean }) {
   const settings = alertSettings.use();
-  if (race.kind === 'past' || daysUntil(race.date) < 0) return null;
+  // 웹앱(아이폰 홈 화면 앱)은 휴대폰 알림을 보낼 수 없어 알림 안내를 숨긴다
+  if (Platform.OS === 'web' || race.kind === 'past' || daysUntil(race.date) < 0) return null;
   const list = favorite && settings.on ? plannedFor(race, settings) : [];
   return (
     <Pressable style={[styles.card, styles.alertCard]} onPress={() => router.push('/settings')}>
@@ -284,7 +285,7 @@ export default function RaceDetailScreen() {
           }
         />
       )}
-      <Button label="공유하기" onPress={() => Share.share({ message: shareText })} />
+      <Button label="공유하기" onPress={() => Share.share({ message: shareText }).catch(() => {})} />
 
       {!!race.src?.length && (
         <Text style={styles.src}>출처: {race.src.map(sourceName).join(' · ')}</Text>

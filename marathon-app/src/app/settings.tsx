@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { getSources, RECORD_SITES, useRaceData } from '@/data/races';
 import { useFavorites } from '@/lib/favorites';
 import { alertPermission, alertSettings, type AlertSettings, syncRaceAlerts } from '@/lib/raceAlerts';
@@ -30,7 +30,11 @@ export default function SettingsScreen() {
   const change = async (patch: Partial<AlertSettings>) => {
     const next = { ...s, ...patch };
     if (patch.on && !(await alertPermission(true))) {
-      setAlertMsg('휴대폰 설정에서 이 앱의 알림을 허용해 주세요.');
+      setAlertMsg(
+        Platform.OS === 'web'
+          ? '웹앱(아이폰 홈 화면 앱)에서는 대회 알림을 쓸 수 없어요. 안드로이드 앱에서 이용해 주세요.'
+          : '휴대폰 설정에서 이 앱의 알림을 허용해 주세요.',
+      );
       return;
     }
     alertSettings.set(next);
@@ -41,15 +45,30 @@ export default function SettingsScreen() {
   return (
     <ScrollView contentContainerStyle={st.container}>
       <Text style={st.head}>관심 대회 알림</Text>
-      <View style={st.card}>
-        <Toggle label="대회 알림 받기" sub={alertMsg || '관심 대회(♡)에 대해서만 알려 드려요'} value={s.on} onChange={(v) => change({ on: v })} />
-        <Toggle label="접수 시작" sub="시작 전날 저녁 8시 + 당일 아침 9시" value={s.regStart} onChange={(v) => change({ regStart: v })} disabled={!s.on} />
-        <Toggle label="접수 마감" sub="마감 전날 저녁 8시" value={s.regEnd} onChange={(v) => change({ regEnd: v })} disabled={!s.on} />
-        <Toggle label="대회 전날 준비물" sub="대회 전날 저녁 7시" value={s.raceEve} onChange={(v) => change({ raceEve: v })} disabled={!s.on} />
-      </View>
-      <Text style={st.note}>
-        접수 기간이 확인된 국내 대회만 접수 알림이 가요. 주최 측이 일정을 바꾸면 매일 갱신되는 일정에 맞춰 알림도 다시 맞춰져요.
-      </Text>
+      {Platform.OS === 'web' ? (
+        // 웹앱(아이폰 홈 화면 앱)은 휴대폰 알림을 보낼 수 없다
+        <View style={st.card}>
+          <View style={st.row}>
+            <Ionicons name="notifications-off-outline" size={22} color={colors.textMuted} />
+            <View style={{ flex: 1 }}>
+              <Text style={st.rowText}>웹앱에서는 휴대폰 알림이 오지 않아요</Text>
+              <Text style={st.rowSub}>관심 대회의 접수 일정은 ‘내 러닝 → 관심 대회’에서 확인하세요.</Text>
+            </View>
+          </View>
+        </View>
+      ) : (
+        <>
+          <View style={st.card}>
+            <Toggle label="대회 알림 받기" sub={alertMsg || '관심 대회(♡)에 대해서만 알려 드려요'} value={s.on} onChange={(v) => change({ on: v })} />
+            <Toggle label="접수 시작" sub="시작 전날 저녁 8시 + 당일 아침 9시" value={s.regStart} onChange={(v) => change({ regStart: v })} disabled={!s.on} />
+            <Toggle label="접수 마감" sub="마감 전날 저녁 8시" value={s.regEnd} onChange={(v) => change({ regEnd: v })} disabled={!s.on} />
+            <Toggle label="대회 전날 준비물" sub="대회 전날 저녁 7시" value={s.raceEve} onChange={(v) => change({ raceEve: v })} disabled={!s.on} />
+          </View>
+          <Text style={st.note}>
+            접수 기간이 확인된 국내 대회만 접수 알림이 가요. 주최 측이 일정을 바꾸면 매일 갱신되는 일정에 맞춰 알림도 다시 맞춰져요.
+          </Text>
+        </>
+      )}
 
       <Text style={st.head}>대회 정보</Text>
       <View style={st.card}>

@@ -1,7 +1,7 @@
 // 최신 대회 데이터 받기.
 // 데이터 저장소(GitHub Actions가 매일 06:00 갱신)에서 races.json 을 받아 기기에 저장하고 화면에 반영한다.
 // 인터넷이 없으면 마지막으로 받아 둔 데이터, 그것도 없으면 앱에 포함된 데이터를 쓴다.
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/lib/kv';
 import { BUNDLED, getUpdated, setRaceData, type RawData } from '@/data/races';
 
 export const DATA_URL =

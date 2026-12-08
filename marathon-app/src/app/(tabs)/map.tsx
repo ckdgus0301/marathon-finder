@@ -3,12 +3,7 @@ import { Link } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { WebView as RNWebView } from 'react-native-webview';
-
-// react-native-webview 타입이 React 19 타입과 맞지 않아 느슨하게 사용
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const WebView = RNWebView as any;
-type WebViewHandle = { injectJavaScript: (js: string) => void };
+import { MapFrame, type MapFrameHandle } from '@/components/MapFrame';
 import { distChips } from '@/components/RaceCard';
 import { findRace, type Race, racesFor, REGIONS, todayKST, useRaceData } from '@/data/races';
 import { ddayLabel, registrationStatus, shortDate, STATUS_SHORT } from '@/lib/date';
@@ -36,7 +31,7 @@ function spread(name: string): [number, number] {
 export default function MapScreen() {
   const updated = useRaceData();
   const favorites = useFavorites();
-  const web = useRef<WebViewHandle>(null);
+  const web = useRef<MapFrameHandle>(null);
   const [ready, setReady] = useState(false);
   const [period, setPeriod] = useState<Period>('all');
   const [region, setRegion] = useState('');
@@ -103,18 +98,16 @@ export default function MapScreen() {
 
   return (
     <View style={styles.screen}>
-      <WebView
+      <MapFrame
         ref={web}
-        source={{ html: MAP_HTML, baseUrl: 'https://marathonfinder.app/' }}
-        originWhitelist={['*']}
+        html={MAP_HTML}
         style={styles.map}
-        onMessage={(e: { nativeEvent: { data: string } }) => {
-          const m = JSON.parse(e.nativeEvent.data);
+        onMessage={(data) => {
+          const m = JSON.parse(data);
           if (m.type === 'ready') setReady(true);
           if (m.type === 'race') setPicked(findRace(m.id) ?? null);
           if (m.type === 'blank') setPicked(null);
         }}
-        setSupportMultipleWindows={false}
         userAgent={MAP_USER_AGENT}
       />
       {!ready && (

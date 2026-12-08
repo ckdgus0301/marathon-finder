@@ -2,7 +2,7 @@
 // - 앱이 켜져 있을 때: 10분마다 확인
 // (백그라운드 확인은 설치 앱이 꺼지는 문제로 일단 뺐음 — 앱을 열 때와 켜져 있는 동안 확인)
 import * as Notifications from 'expo-notifications';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/lib/kv';
 import { Platform } from 'react-native';
 import { YOUTUBERS } from '@/data/youtubers';
 import { fetchAllVideos, saveVideos, type Video } from '@/lib/videos';
@@ -12,7 +12,7 @@ const ON = 'videoAlerts:on';
 const CHANNEL_NAME = Object.fromEntries(YOUTUBERS.map((y) => [y.id, y.name]));
 
 try {
-  Notifications.setNotificationHandler({
+  if (Platform.OS !== 'web') Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
       shouldShowList: true,
@@ -50,7 +50,7 @@ export async function checkAndNotify(videos?: Video[]): Promise<number> {
   } catch {
     // 무시
   }
-  if (!fresh.length || !alertsOn()) return fresh.length;
+  if (!fresh.length || !alertsOn() || Platform.OS === 'web') return fresh.length;
 
   // 하루 이상 지난 영상(피드에 늦게 잡힌 것)은 알리지 않음
   const recent = fresh.filter((v) => Date.now() - new Date(v.published).getTime() < 2 * 86400e3);
@@ -69,6 +69,7 @@ export async function checkAndNotify(videos?: Video[]): Promise<number> {
 
 /** 알림 켜기: 권한 요청. 성공 여부 반환 */
 export async function enableAlerts(): Promise<boolean> {
+  if (Platform.OS === 'web') return false; // 웹앱은 휴대폰 알림 미지원
   try {
     return await enableAlertsInner();
   } catch {

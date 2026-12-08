@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
   heroTitle: { fontSize: 30, fontWeight: '900', color: colors.text, lineHeight: 39, letterSpacing: -1, marginTop: 14 },
   heroSub: { fontSize: 15, color: colors.textSub, lineHeight: 22, marginTop: 10 },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 20, height: 56, paddingLeft: 16, paddingRight: 6, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, ...shadow },
-  searchInput: { flex: 1, fontSize: 16, color: colors.text },
+  searchInput: { flex: 1, minWidth: 0, fontSize: 16, color: colors.text },
   searchBtn: { height: 44, paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   searchBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
   updated: { fontSize: 12, color: colors.textMuted, marginTop: 14, marginBottom: 14 },

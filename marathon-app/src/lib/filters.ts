@@ -1,5 +1,5 @@
 // 목록 필터 상태를 기기에 저장해 다음 실행 때 그대로 복원한다.
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/lib/kv';
 import type { Dist, Tab } from '@/data/races';
 
 export interface Filters {

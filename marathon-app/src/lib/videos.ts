@@ -1,6 +1,7 @@
 // 유튜버 새 영상: 채널별 공개 피드(RSS)를 받아 최신순으로 합친다. 마지막 결과는 기기에 저장.
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/lib/kv';
 import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { YOUTUBERS } from '@/data/youtubers';
 
 export interface Video {
@@ -49,8 +50,24 @@ async function fetchChannel(channelId: string): Promise<Video[]> {
   }
 }
 
+// 웹은 유튜브 피드를 직접 못 받아서(CORS) 자료 저장소가 30분마다 만드는 목록을 쓴다
+const WEB_LIST = 'https://raw.githubusercontent.com/ckdgus0301/marathon-finder-data/main/videos.json';
+
+async function fetchWebList(): Promise<Video[]> {
+  try {
+    const res = await fetch(`${WEB_LIST}?t=${Date.now()}`);
+    if (!res.ok) return [];
+    const d = (await res.json()) as { videos?: Video[] };
+    const ids = new Set(YOUTUBERS.map((y) => y.id));
+    return (d.videos ?? []).filter((v) => ids.has(v.channelId));
+  } catch {
+    return [];
+  }
+}
+
 /** 모든 채널의 최근 영상 (최신순) */
 export async function fetchAllVideos(): Promise<Video[]> {
+  if (Platform.OS === 'web') return fetchWebList();
   const lists = await Promise.all(YOUTUBERS.map((y) => fetchChannel(y.id)));
   return lists.flat().sort((a, b) => b.published.localeCompare(a.published));
 }

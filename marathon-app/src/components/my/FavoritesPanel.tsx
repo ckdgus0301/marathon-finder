@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { RaceCard } from '@/components/RaceCard';
 import { findRace, type Race, todayKST, useRaceData } from '@/data/races';
 import { registrationStatus } from '@/lib/date';
@@ -9,6 +9,9 @@ import { useFavorites } from '@/lib/favorites';
 import { alertSettings, fmtAlertTime, upcomingAlerts } from '@/lib/raceAlerts';
 import { colors } from '@/lib/theme';
 import { Card, Empty, SectionTitle } from './common';
+
+// 웹앱(아이폰 홈 화면 앱)은 휴대폰 알림을 보낼 수 없어 알림 안내를 빼고 보여 준다
+const IS_WEB = Platform.OS === 'web';
 
 export function FavoritesPanel() {
   const updated = useRaceData();
@@ -36,7 +39,7 @@ export function FavoritesPanel() {
       <Empty
         icon="heart-circle"
         title="관심 대회를 저장해 보세요"
-        sub={'대회 카드의 ♡를 누르면 여기에 모이고,\n접수 시작·마감 알림을 받을 수 있어요.'}
+        sub={IS_WEB ? '대회 카드의 ♡를 누르면 여기에 모여요.' : '대회 카드의 ♡를 누르면 여기에 모이고,\n접수 시작·마감 알림을 받을 수 있어요.'}
         action="대회 둘러보기"
         onAction={() => router.navigate('/races')}
       />
@@ -50,7 +53,7 @@ export function FavoritesPanel() {
           [
             ['다가오는 대회', upcoming.length],
             ['지금 접수중', open.length],
-            ['예약된 알림', alerts.length],
+            IS_WEB ? ['지난 대회', past.length] : ['예약된 알림', alerts.length],
           ] as const
         ).map(([l, n], i) => (
           <View key={l} style={[st.stat, i > 0 && st.statLine]}>
@@ -60,22 +63,24 @@ export function FavoritesPanel() {
         ))}
       </Card>
 
-      <Pressable onPress={() => router.push('/settings')}>
-        <Card style={st.alert}>
-          <Ionicons name={settings.on ? 'notifications' : 'notifications-off'} size={22} color={settings.on ? colors.brand : colors.textMuted} />
-          <View style={{ flex: 1 }}>
-            <Text style={st.alertTitle}>
-              {!settings.on ? '대회 알림이 꺼져 있어요' : alerts.length ? `다음 알림: ${alerts[0].title}` : '예약할 알림이 없어요'}
-            </Text>
-            <Text style={st.alertSub} numberOfLines={1}>
-              {settings.on && alerts.length
-                ? `${fmtAlertTime(alerts[0].at)} · ${findRace(alerts[0].raceId)?.name ?? ''}`
-                : '접수 시작·마감, 대회 전날 알림 설정'}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
-        </Card>
-      </Pressable>
+      {!IS_WEB && (
+        <Pressable onPress={() => router.push('/settings')}>
+          <Card style={st.alert}>
+            <Ionicons name={settings.on ? 'notifications' : 'notifications-off'} size={22} color={settings.on ? colors.brand : colors.textMuted} />
+            <View style={{ flex: 1 }}>
+              <Text style={st.alertTitle}>
+                {!settings.on ? '대회 알림이 꺼져 있어요' : alerts.length ? `다음 알림: ${alerts[0].title}` : '예약할 알림이 없어요'}
+              </Text>
+              <Text style={st.alertSub} numberOfLines={1}>
+                {settings.on && alerts.length
+                  ? `${fmtAlertTime(alerts[0].at)} · ${findRace(alerts[0].raceId)?.name ?? ''}`
+                  : '접수 시작·마감, 대회 전날 알림 설정'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+          </Card>
+        </Pressable>
+      )}
 
       <SectionTitle title={`관심 대회 ${upcoming.length}`} />
       {upcoming.length ? (

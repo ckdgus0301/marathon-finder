@@ -174,7 +174,8 @@ export const ui = StyleSheet.create({
     backgroundColor: '#FBFCFD',
     paddingHorizontal: 14,
   },
-  input: { flex: 1, fontSize: 17, fontWeight: '600', color: colors.text, padding: 0 },
+  // minWidth 0: 웹에서 입력칸이 글자 폭만큼 넓어져 칸 밖으로 넘치지 않게
+  input: { flex: 1, minWidth: 0, fontSize: 17, fontWeight: '600', color: colors.text, padding: 0 },
   unit: { fontSize: 14, color: colors.textMuted, marginLeft: 4 },
   hint: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },
   quick: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, backgroundColor: colors.chip },

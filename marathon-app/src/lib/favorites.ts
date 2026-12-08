@@ -1,6 +1,6 @@
 // 즐겨찾기: 기기에 저장(expo-sqlite kv-store)하고 화면 간에 공유한다.
 import { useSyncExternalStore } from 'react';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/lib/kv';
 
 const KEY = 'favorites:v1';
 const listeners = new Set<() => void>();

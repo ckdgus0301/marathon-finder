@@ -1,6 +1,6 @@
 // 기기에 저장되는 작은 상태 저장소 (expo-sqlite kv-store + 화면 간 공유)
 import { useSyncExternalStore } from 'react';
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/lib/kv';
 
 export interface Store<T> {
   get: () => T;

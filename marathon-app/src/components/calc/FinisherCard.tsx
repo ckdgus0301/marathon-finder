@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as Sharing from 'expo-sharing';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { captureRef } from 'react-native-view-shot';
 import { fmtPace, fmtTime, RACE_DISTS, toSec } from '@/lib/calc';
 import { todayKST } from '@/data/races';
+import { shareCard } from '@/lib/shareCard';
 import { colors } from '@/lib/theme';
 import { Field, Panel, Seg, TimeField } from './ui';
 
@@ -34,8 +33,7 @@ export function FinisherCardTool() {
 
   const share = async () => {
     try {
-      const uri = await captureRef(card, { format: 'png', quality: 1, result: 'tmpfile' });
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: '완주 카드 공유' });
+      await shareCard(card);
     } catch {
       Alert.alert('이미지를 만들지 못했어요', '잠시 후 다시 시도해 주세요.');
     }

@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Alert, Switch } from 'react-native';
+import { Alert, Platform, Switch } from 'react-native';
+
+const IS_WEB = Platform.OS === 'web';
 import { alertsOn, checkAndNotify, disableAlerts, enableAlerts } from '@/lib/videoAlerts';
 import {
   FlatList,
@@ -25,7 +27,7 @@ export default function VideosScreen() {
   const { videos, loading, refresh, at } = useVideos();
   const [channel, setChannel] = useState('');
   const [noShorts, setNoShorts] = useState(false);
-  const [alert, setAlert] = useState(alertsOn);
+  const [alert, setAlert] = useState(() => !IS_WEB && alertsOn());
   const toggleAlert = async (on: boolean) => {
     if (!on) {
       await disableAlerts();
@@ -66,10 +68,14 @@ export default function VideosScreen() {
           <Ionicons name={alert ? 'notifications' : 'notifications-off-outline'} size={20} color={alert ? colors.brand : colors.textMuted} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.alertTitle}>새 영상 알림 {alert ? '켜짐' : '꺼짐'}</Text>
-          <Text style={styles.alertSub}>{YOUTUBERS.length}개 채널에 새 영상이 올라오면 알려 드려요</Text>
+          <Text style={styles.alertTitle}>{IS_WEB ? '새 영상 모아 보기' : `새 영상 알림 ${alert ? '켜짐' : '꺼짐'}`}</Text>
+          <Text style={styles.alertSub}>
+            {IS_WEB
+              ? `${YOUTUBERS.length}개 채널의 새 영상에 NEW 표시를 해 드려요 (웹앱은 휴대폰 알림 미지원)`
+              : `${YOUTUBERS.length}개 채널에 새 영상이 올라오면 알려 드려요`}
+          </Text>
         </View>
-        <Switch value={alert} onValueChange={toggleAlert} trackColor={{ true: colors.brand, false: colors.border }} thumbColor="#fff" />
+        {!IS_WEB && <Switch value={alert} onValueChange={toggleAlert} trackColor={{ true: colors.brand, false: colors.border }} thumbColor="#fff" />}
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chs}>

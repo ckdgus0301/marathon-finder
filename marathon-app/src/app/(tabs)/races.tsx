@@ -449,7 +449,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: colors.chip,
   },
-  search: { flex: 1, fontSize: 15, color: colors.text },
+  search: { flex: 1, minWidth: 0, fontSize: 15, color: colors.text },
   favNote: {
     backgroundColor: colors.card,
     paddingHorizontal: 20,

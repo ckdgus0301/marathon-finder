@@ -1,8 +1,9 @@
 import { router, Stack } from 'expo-router';
+import '@/lib/webAlert';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
-import { Alert, AppState, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, AppState, Linking, Pressable, ScrollView, Text, View, Platform } from 'react-native';
 import { useRaceData } from '@/data/races';
 import { useFavorites } from '@/lib/favorites';
 import { alertSettings, syncRaceAlerts } from '@/lib/raceAlerts';
@@ -30,6 +31,11 @@ try {
 } catch {
   // 저장본 문제는 무시
 }
+
+// 대회 상세 같은 화면이 바로 열리거나(링크·알림) 웹앱에서 새로고침돼도 아래에 홈 탭을 깔아 뒤로 가기가 되게 한다
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
 
 /** 화면을 그리다 오류가 나면 앱을 끄는 대신 내용을 보여 준다 */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
@@ -60,7 +66,9 @@ export default function RootLayout() {
   }, []);
 
   // 새 영상 알림: 앱을 켤 때 권한·백그라운드 확인 등록, 켜져 있는 동안 10분마다 확인
+  // (웹앱은 휴대폰 알림을 쓸 수 없어 건너뛴다 — 새 영상 탭의 NEW 표시로 확인)
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     // 처음 한 번은 알림을 어디에 쓰는지 먼저 설명하고 권한을 묻는다
     const start = () => enableAlerts().then(() => checkAndNotify()).catch(() => {});
     Notifications.getPermissionsAsync()
@@ -104,6 +112,7 @@ export default function RootLayout() {
   const updated = useRaceData();
   const settings = alertSettings.use();
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     const t = setTimeout(() => {
       syncRaceAlerts(favorites).catch(() => {});
     }, 1500);

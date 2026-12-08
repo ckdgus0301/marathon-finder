@@ -1,5 +1,5 @@
 // 홈 화면 러닝 트렌드: 데이터 저장소의 home.json(정기적으로 조사해 갱신)을 받아 기기에 저장한다.
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '@/lib/kv';
 import { useEffect, useState } from 'react';
 
 export interface Trend {

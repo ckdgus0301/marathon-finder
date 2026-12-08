@@ -90,6 +90,7 @@ export function upcomingAlerts(ids: Iterable<string>): Planned[] {
 }
 
 export async function alertPermission(ask: boolean): Promise<boolean> {
+  if (Platform.OS === 'web') return false; // 웹앱은 휴대폰 알림 미지원
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL, {
