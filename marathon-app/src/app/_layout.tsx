@@ -8,6 +8,7 @@ import { useRaceData } from '@/data/races';
 import { useFavorites } from '@/lib/favorites';
 import { alertSettings, checkReopened, regTimeStore, syncRaceAlerts } from '@/lib/raceAlerts';
 import { checkUpdateOnLaunch } from '@/lib/appUpdate';
+import { useBottomGap } from '@/lib/safeArea';
 import { alertsOn, checkAndNotify, disableAlerts, enableAlerts } from '@/lib/videoAlerts';
 import { loadSavedRaces, refreshRaces } from '@/lib/sync';
 import { colors } from '@/lib/theme';
@@ -59,6 +60,8 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
 }
 
 export default function RootLayout() {
+  // 대회 정보·신청 화면 맨 아래가 휴대폰 아래쪽 버튼 바(◁ ○ |||)에 가려지지 않게 그 높이만큼 띄운다
+  const bottom = useBottomGap();
   // 앱을 켤 때와 다시 앞으로 가져올 때 최신 데이터를 받는다
   useEffect(() => {
     refreshRaces();
@@ -141,10 +144,11 @@ export default function RootLayout() {
           headerTitleStyle: { color: colors.text, fontWeight: '700' },
           headerShadowVisible: false,
           headerTitleAlign: 'center',
-          contentStyle: { backgroundColor: colors.bg },
+          contentStyle: { backgroundColor: colors.bg, paddingBottom: bottom },
         }}
       >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '홈' }} />
+        {/* 탭 화면은 아래 탭 막대가 바 높이를 직접 띄우므로 여백을 겹쳐 주지 않는다 */}
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '홈', contentStyle: { backgroundColor: colors.bg } }} />
         <Stack.Screen name='plan-setup' options={{ title: '훈련 계획 만들기', headerBackTitle: '뒤로' }} />
         <Stack.Screen name='record-edit' options={{ title: '기록', headerBackTitle: '뒤로' }} />
         <Stack.Screen name='settings' options={{ title: '알림·설정', headerBackTitle: '뒤로' }} />

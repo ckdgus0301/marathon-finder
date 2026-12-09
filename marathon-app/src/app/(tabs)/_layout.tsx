@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
+import { plusBottomGap, useBottomGap } from '@/lib/safeArea';
 import { colors } from '@/lib/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -11,6 +12,8 @@ const icon =
   );
 
 export default function TabLayout() {
+  // 휴대폰 아래쪽 버튼 바(◁ ○ |||) 높이. 탭 높이에 더해야 탭이 바에 가려지지 않는다
+  const gap = useBottomGap();
   return (
     <Tabs
       screenOptions={{
@@ -18,7 +21,7 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: '#A3A9B2',
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.line, height: 64, paddingTop: 6 },
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.line, height: plusBottomGap(64, gap), paddingTop: 6, paddingBottom: gap },
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
