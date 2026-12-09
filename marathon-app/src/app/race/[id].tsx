@@ -8,6 +8,7 @@ import { findRace, type Race, sourceName, useRaceData } from '@/data/races';
 import { addToCalendar } from '@/lib/calendar';
 import { daysUntil, ddayLabel, formatDate, registrationStatus } from '@/lib/date';
 import {
+  alertPermission,
   alertSettings,
   fmtAlertTime,
   isReopened,
@@ -35,7 +36,16 @@ function RegTimeCard({ race, favorite }: { race: Race; favorite: boolean }) {
   const cur = mine ?? reg.time;
   const pick = (t?: string) => {
     setRegTime(race.id, t);
-    if (t && !favorite) addFavorite(race.id);
+    if (!t) return;
+    if (!favorite) addFavorite(race.id);
+    const s = alertSettings.get();
+    if (!s.on || !s.regStart) {
+      Alert.alert('접수 알림이 꺼져 있어요', '알림·설정에서 관심 대회 알림과 접수 시작 알림을 켜야 정각 알림이 와요.');
+      return;
+    }
+    alertPermission(true).then((ok) => {
+      if (!ok) Alert.alert('알림 권한이 필요해요', '휴대폰 설정 → 애플리케이션 → 42.195 → 알림을 허용해 주세요.');
+    });
   };
   return (
     <View style={[styles.card, { gap: 10 }]}>

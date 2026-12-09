@@ -174,8 +174,10 @@ export const sourceName = (key: string) => current.sourceName[key] ?? key;
 /** 탭별 대회 목록 (국내·해외: 오늘 이후 / 지난 대회: 올해 끝난 국내 대회, 최근순) */
 export function racesFor(tab: Tab): Race[] {
   const today = todayKST();
-  if (tab === 'dom') return current.domestic.filter((r) => r.date >= today);
-  if (tab === 'ovs') return current.overseas.filter((r) => r.date >= today);
+  // 데이터 순서를 믿지 않고 대회일 순으로 정렬 (해외 일정에 순서가 어긋난 대회가 섞여 있었음)
+  const byDate = (a: Race, b: Race) => a.date.localeCompare(b.date);
+  if (tab === 'dom') return current.domestic.filter((r) => r.date >= today).sort(byDate);
+  if (tab === 'ovs') return current.overseas.filter((r) => r.date >= today).sort(byDate);
   const year = today.slice(0, 4);
   const byKey = new Map<string, Race>();
   for (const r of [...current.past, ...current.domestic.map((d) => ({ ...d, kind: 'past' as const }))]) {

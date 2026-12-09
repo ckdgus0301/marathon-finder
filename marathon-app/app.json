@@ -34,6 +34,10 @@
         "android.permission.READ_MEDIA_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_PHONE_STATE"
+      ],
+      "permissions": [
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.SCHEDULE_EXACT_ALARM"
       ]
     },
     "web": {
