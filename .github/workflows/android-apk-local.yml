@@ -72,7 +72,8 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" 42195.apk --clobber
           else
-            gh release create "$TAG" 42195.apk --title "42.195 앱 v$VER" --notes "42.195 (전국 마라톤 대회 앱) v$VER — 안드로이드 전용" --latest
+            # 태그는 실제로 빌드한 커밋에 붙인다 (지정하지 않으면 기본 브랜치 끝에 붙어 다른 코드를 가리킬 수 있음)
+            gh release create "$TAG" 42195.apk --target "$GITHUB_SHA" --title "42.195 앱 v$VER" --notes "42.195 (전국 마라톤 대회 앱) v$VER — 안드로이드 전용" --latest
           fi
           {
             echo "## APK v$VER 완성"
