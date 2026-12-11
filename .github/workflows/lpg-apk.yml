@@ -1,0 +1,109 @@
+# 'LPG 최저가' 안드로이드 앱(APK)을 GitHub 서버에서 직접 만든다 (Expo 무료 빌드 횟수와 무관).
+# lpg-app/ 폴더가 바뀌어 올라오면 자동으로 실행된다. 직접 돌리려면:
+#   GitHub 앱 → marathon-finder → Actions → "LPG 최저가 APK 만들기" → Run workflow
+# 서명 키는 처음 빌드 때 Expo 계정에 만들어 보관하고, 이후 같은 키로 서명하므로 덮어쓰기 업데이트가 된다.
+# 결과(고정 공유 링크):
+#   https://github.com/ckdgus0301/marathon-finder/releases/download/lpg-app/lpg-finder.apk
+
+name: LPG 최저가 APK 만들기
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'lpg-app/**'
+      - '.github/workflows/lpg-apk.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lpg-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: lpg-app
+    steps:
+      - name: 토큰 정리
+        working-directory: .
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          T=$(printf '%s' "$EXPO_TOKEN" | tr -d '[:space:]')
+          if [ -z "$T" ]; then echo "::error::EXPO_TOKEN 이 등록되지 않았습니다."; exit 1; fi
+          echo "::add-mask::$T"
+          echo "CLEAN_EXPO_TOKEN=$T" >> "$GITHUB_ENV"
+
+      - name: 빌드 공간 확보
+        working-directory: .
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: lpg-app/package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ env.CLEAN_EXPO_TOKEN }}
+
+      - name: 패키지 설치
+        run: npm ci
+
+      - name: 최신 가격 자료 넣기 (실패하면 들어 있는 자료 사용)
+        run: npm run data || echo "가격 자료를 받지 못해 기존 자료로 빌드합니다"
+
+      - name: Expo 프로젝트 연결 (처음 한 번)
+        run: |
+          if node -e 'process.exit(require("./app.json").expo.extra?.eas?.projectId ? 0 : 1)'; then
+            echo "이미 연결됨"
+          else
+            eas init --account leechanghyun2 --non-interactive --force
+            cd ..
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add lpg-app/app.json
+            git commit -m "LPG 앱: Expo 프로젝트 연결 [skip ci]" && git push || true
+          fi
+
+      - name: APK 빌드 (이 서버에서 직접)
+        run: |
+          eas build --platform android --profile preview --local --non-interactive --output lpg-finder.apk
+          unzip -l lpg-finder.apk AndroidManifest.xml > /dev/null
+          ls -l lpg-finder.apk
+
+      - name: 릴리스 올리기 (고정 링크)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(node -p "require('./app.json').expo.version")
+          TAG="lpg-app"
+          NOTES="LPG 최저가 (전국 LPG 최저가 충전소 찾기) v$VER — 안드로이드 전용. 기존 앱을 지우지 말고 그대로 설치하면 업데이트됩니다."
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" lpg-finder.apk --clobber
+            gh release edit "$TAG" --title "LPG 최저가 v$VER" --notes "$NOTES" --latest=false
+          else
+            gh release create "$TAG" lpg-finder.apk --title "LPG 최저가 v$VER" --notes "$NOTES" --latest=false
+          fi
+          {
+            echo "## LPG 최저가 APK v$VER 완성"
+            echo ""
+            echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/lpg-finder.apk"
+          } >> "$GITHUB_STEP_SUMMARY"

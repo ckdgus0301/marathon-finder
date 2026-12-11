@@ -44,3 +44,15 @@
   - GitHub Actions가 매일 06:00(한국 시간) 실행해 `races.json`을 커밋
 - 앱은 `raw.githubusercontent.com/.../races.json`을 받아 기기에 저장 (실패 시 저장본 → 앱 포함본 순으로 사용)
 - 앱에 포함할 기본 데이터 갱신: `cd marathon-app` → `npm run data`
+
+---
+
+# 02. LPG 최저가 앱 (`lpg-app/`)
+
+전국 시·군·구별 LPG(자동차용 부탄) 최저가 충전소를 보여 주는 안드로이드 앱. 웹페이지 '전국 최저가 주유소 찾기'를 앱으로 옮긴 것.
+
+- 탭: 지역별(시·도·시·군·구, 지난번보다 오르내림 표시) / 내 주변(현재 위치 반경 5·10·20·30km) / 절약 계산 / 정보(업데이트 확인·설치 링크 공유)
+- 가격 자료: `marathon-finder-data` 저장소의 `lpg/prices.json` (매일 아침 오피넷에서 갱신) → 앱이 켜질 때·당겨서 새로고침 때 받음, 실패하면 저장본 → 앱 포함본
+- 빌드: `lpg-app/` 변경을 main에 올리면 Actions 'LPG 최저가 APK 만들기'가 자동 실행 → Releases `lpg-app` 태그에 `lpg-finder.apk`
+- 설치 링크: https://github.com/ckdgus0301/marathon-finder/releases/download/lpg-app/lpg-finder.apk
+- 업데이트: `lpg-app/app.json`의 `version`과 `android.versionCode`를 함께 올린 뒤 올리면 된다
